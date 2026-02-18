@@ -43,6 +43,8 @@ const SCENES = {
   OUTRO: 'OUTRO',
 };
 
+const clampValue = (value, min, max) => Math.min(max, Math.max(min, value));
+
 const HUD = ({ label, value, color = 'text-cyan-400', icon: Icon }) => (
   <div className="bg-slate-900/90 border border-slate-700 px-3 py-1 rounded-xl flex flex-col items-center min-w-[100px] shadow-lg backdrop-blur-md relative overflow-hidden">
     <div className="absolute top-0 left-0 w-full h-0.5 bg-cyan-500 opacity-20" />
@@ -82,13 +84,13 @@ const ProgressBar = ({ currentScene, compact = false }) => {
 };
 
 const Modal = ({ title, type, children, onNext }) => (
-  <div className="fixed inset-0 bg-[#020617]/95 flex items-center justify-center p-6 z-50 backdrop-blur-xl animate-in fade-in">
-    <div className="bg-slate-900 border-2 border-cyan-500/30 w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden relative flex flex-col max-h-[80vh]">
+  <div className="fixed inset-0 bg-[#020617]/95 flex items-center justify-center p-4 md:p-6 z-50 backdrop-blur-xl animate-in fade-in">
+    <div className="bg-slate-900 border-2 border-cyan-500/30 w-full max-w-[min(96vw,1100px)] rounded-[2.5rem] shadow-2xl overflow-hidden relative flex flex-col max-h-[88vh]">
       <div className="bg-slate-800/30 px-8 py-4 border-b border-slate-800 flex justify-between items-center shrink-0">
         <h2 className="text-lg font-black text-white uppercase tracking-tight">{title}</h2>
         <span className="text-[9px] font-mono px-3 py-1 bg-cyan-500/10 text-cyan-400 rounded-full border border-cyan-500/20 uppercase font-bold">{type}</span>
       </div>
-      <div className="p-8 text-slate-300 leading-relaxed overflow-y-auto text-base text-justify pr-6">{children}</div>
+      <div className="flex-1 p-6 md:p-9 text-slate-300 leading-relaxed md:leading-loose overflow-y-auto text-base md:text-[1.06rem] text-justify pr-5 md:pr-7">{children}</div>
       <div className="p-6 bg-slate-950/50 border-t border-slate-800 flex justify-end shrink-0">
         <button onClick={onNext} className="group bg-cyan-600 hover:bg-cyan-500 text-white px-10 py-3 rounded-2xl font-black flex items-center gap-4 transition-all active:scale-95 shadow-xl uppercase tracking-widest text-sm">
           SYNCHRONISER <ArrowRight size={20} className="group-hover:translate-x-2 transition-transform" />
@@ -119,32 +121,219 @@ const ImageReveal = ({ src, alt, caption }) => {
   );
 };
 
-const Interlude = ({ speaker, text, bullets, onNext }) => (
-  <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-3 pt-4 md:pt-6 pb-3 animate-in fade-in slide-in-from-bottom-6 duration-700 overflow-y-auto">
-    <div className="max-w-3xl w-full bg-slate-900/40 border-2 border-slate-800/60 p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] relative shadow-2xl backdrop-blur-md">
-      <div className="absolute -top-4 md:-top-5 left-1/2 -translate-x-1/2 w-14 h-14 md:w-16 md:h-16 bg-cyan-600 rounded-full flex items-center justify-center border-4 border-slate-950 shadow-xl animate-pulse">
-        <Cpu className="text-white" size={30} />
-      </div>
-      <div className="mt-5 md:mt-6 text-center">
-        <h3 className="text-cyan-400 font-mono text-[9px] md:text-[10px] mb-2 md:mb-3 tracking-[0.4em] uppercase font-black">{speaker}</h3>
-        <p className="text-lg md:text-2xl text-slate-100 leading-snug mb-5 md:mb-7 px-1 md:px-4 font-serif">"{text}"</p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-4 border-t border-slate-800/50 pt-4 md:pt-6 text-left">
-          {bullets.map((b, i) => (
-            <div key={i} className="bg-slate-950/60 p-3 md:p-4 rounded-2xl border border-slate-800 transition-all hover:border-cyan-500/30">
-              <div className="text-cyan-500 font-black mb-1 flex items-center gap-2 text-[9px] md:text-[10px] tracking-tighter uppercase">
-                <Activity size={12} /> RESTAURATION_{i + 1}
+const Interlude = ({ speaker, text, onNext, quiz }) => {
+  const [selectedChoice, setSelectedChoice] = useState(null);
+  const [isChecked, setIsChecked] = useState(false);
+  const [isCorrect, setIsCorrect] = useState(false);
+
+  const canProceed = !quiz || isCorrect;
+
+  const validateAnswer = () => {
+    if (!quiz || selectedChoice === null) return;
+    const ok = selectedChoice === quiz.correctIndex;
+    setIsCorrect(ok);
+    setIsChecked(true);
+  };
+
+  return (
+    <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-start gap-3 pt-4 md:pt-6 pb-3 animate-in fade-in slide-in-from-bottom-6 duration-700 overflow-y-auto">
+      <div className="max-w-3xl w-full bg-slate-900/40 border-2 border-slate-800/60 p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] relative shadow-2xl backdrop-blur-md">
+        <div className="absolute -top-4 md:-top-5 left-1/2 -translate-x-1/2 w-14 h-14 md:w-16 md:h-16 bg-cyan-600 rounded-full flex items-center justify-center border-4 border-slate-950 shadow-xl animate-pulse">
+          <Cpu className="text-white" size={30} />
+        </div>
+        <div className="mt-5 md:mt-6 text-center">
+          <h3 className="text-cyan-400 font-mono text-[9px] md:text-[10px] mb-2 md:mb-3 tracking-[0.4em] uppercase font-black">{speaker}</h3>
+          <p className="text-lg md:text-2xl text-slate-100 leading-snug mb-5 md:mb-7 px-1 md:px-4 font-serif">"{text}"</p>
+          
+
+          {quiz && (
+            <div className="mt-4 md:mt-5 border-t border-slate-800/50 pt-4 text-left">
+              <p className="text-cyan-300 font-black uppercase text-[10px] tracking-widest mb-2">QCM de validation</p>
+              <p className="text-slate-100 text-sm md:text-base leading-relaxed mb-3">{quiz.question}</p>
+              <div className="grid grid-cols-1 gap-2">
+                {quiz.options.map((option, idx) => (
+                  <button
+                    key={option}
+                    onClick={() => {
+                      setSelectedChoice(idx);
+                      setIsChecked(false);
+                      setIsCorrect(false);
+                    }}
+                    className={`text-left px-3 py-2 rounded-xl border transition-all text-sm ${
+                      selectedChoice === idx
+                        ? 'border-cyan-400 bg-cyan-500/15 text-cyan-100'
+                        : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-cyan-700'
+                    }`}
+                  >
+                    {idx + 1}. {option}
+                  </button>
+                ))}
               </div>
-              <div className="text-slate-400 text-[10px] md:text-[11px] leading-snug font-mono uppercase tracking-widest font-black opacity-80">{b}</div>
+              <div className="mt-3 flex items-center gap-3">
+                <button
+                  onClick={validateAnswer}
+                  disabled={selectedChoice === null}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide border transition-all ${
+                    selectedChoice !== null
+                      ? 'border-cyan-500/40 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20'
+                      : 'border-slate-700 text-slate-500 bg-slate-900/40'
+                  }`}
+                >
+                  Valider la réponse
+                </button>
+                {isChecked && (
+                  <span className={`text-xs font-black uppercase tracking-wide ${isCorrect ? 'text-green-400' : 'text-red-400'}`}>
+                    {isCorrect ? 'Correct: passage validé' : 'Incorrect: réessaie'}
+                  </span>
+                )}
+              </div>
+              {isChecked && quiz.explanation && (
+                <p className="text-slate-300 text-xs md:text-sm leading-relaxed mt-2">{quiz.explanation}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      <button
+        onClick={onNext}
+        disabled={!canProceed}
+        className={`px-8 md:px-14 py-2.5 md:py-4 rounded-full font-black border-2 transition-all flex items-center gap-3 md:gap-5 uppercase tracking-[0.16em] md:tracking-[0.25em] shadow-2xl text-xs md:text-sm ${
+          canProceed
+            ? 'bg-cyan-900/10 hover:bg-cyan-900/30 text-cyan-400 border-cyan-500/20 hover:scale-105 active:scale-95'
+            : 'bg-slate-900/40 text-slate-600 border-slate-700 cursor-not-allowed'
+        }`}
+      >
+        {canProceed ? 'FRAGMENT SUIVANT' : 'RÉPONDS AU QCM'} <ChevronRight size={22} />
+      </button>
+    </div>
+  );
+};
+
+const CinematicIntro = ({ onEnter }) => {
+  const sequence = useMemo(
+    () => [
+      {
+        chapter: 'CHAPITRE I',
+        title: '1794, Mémoire en péril',
+        subtitle: "L'abbé Grégoire lance l'idée d'un conservatoire des techniques.",
+        body: "La Révolution transforme la France, mais des savoirs disparaissent. Les métiers d'art, les méthodes de construction et les innovations d'ingénieurs risquent l'oubli.",
+      },
+      {
+        chapter: 'CHAPITRE II',
+        title: 'Les ponts comme langage',
+        subtitle: 'Du cintre aux caissons, chaque solution répond à un problème réel.',
+        body: "Construire un pont, c'est négocier avec la matière, le vent, l'eau et le temps. Chaque choix technique est une décision sur la sécurité, le coût et la durée de vie.",
+      },
+      {
+        chapter: 'CHAPITRE III',
+        title: 'Ta mission',
+        subtitle: 'Restaurer 5 innovations pour reconstruire une méthode.',
+        body: "Observer, expérimenter, stabiliser. Tu vas traverser 5 simulations inspirées du génie civil du XIXe siècle et relier ces principes à la logique des systèmes modernes.",
+      },
+    ],
+    []
+  );
+
+  const [phase, setPhase] = useState(0);
+  const [typedBody, setTypedBody] = useState('');
+  const ready = phase >= sequence.length - 1;
+
+  useEffect(() => {
+    const full = sequence[phase].body;
+    let i = 0;
+    const reset = setTimeout(() => setTypedBody(''), 0);
+    const t = setInterval(() => {
+      i += 1;
+      setTypedBody(full.slice(0, i));
+      if (i >= full.length) clearInterval(t);
+    }, 18);
+    return () => {
+      clearTimeout(reset);
+      clearInterval(t);
+    };
+  }, [phase, sequence]);
+
+  useEffect(() => {
+    if (ready) return;
+    const minReadMs = 7800;
+    const perCharMs = 35;
+    const typingOffsetMs = 1200;
+    const chapterDuration = Math.max(
+      minReadMs,
+      typingOffsetMs + sequence[phase].body.length * perCharMs
+    );
+
+    const t = setTimeout(() => {
+      setPhase((prev) => Math.min(prev + 1, sequence.length - 1));
+    }, chapterDuration);
+
+    return () => clearTimeout(t);
+  }, [phase, ready, sequence]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onEnter();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onEnter]);
+
+  const current = sequence[phase];
+
+  return (
+    <div className="w-full max-w-5xl overflow-hidden flex flex-col justify-center">
+      <div className="relative bg-gradient-to-br from-slate-950 via-[#031131] to-slate-950 p-7 md:p-10 rounded-[3rem] border-2 border-cyan-500/25 shadow-[0_0_120px_rgba(2,132,199,0.22)] overflow-hidden">
+        <div className="absolute inset-0 opacity-25 bg-[radial-gradient(circle_at_20%_20%,rgba(34,211,238,0.25),transparent_45%),radial-gradient(circle_at_80%_70%,rgba(59,130,246,0.2),transparent_45%)]" />
+        <div className="absolute top-0 left-0 w-full h-[1px] bg-cyan-400/40" />
+
+        <div className="relative flex items-center justify-between mb-5">
+          <p className="text-[10px] md:text-xs font-mono uppercase tracking-[0.3em] text-cyan-300">{current.chapter}</p>
+          <button
+            onClick={onEnter}
+            className="px-3 py-1.5 rounded-xl border border-slate-600 bg-slate-900/70 text-slate-300 text-[10px] font-black uppercase tracking-wider hover:border-cyan-500 hover:text-cyan-300 transition-all"
+          >
+            Passer
+          </button>
+        </div>
+
+        <div className="relative space-y-5">
+          <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white leading-tight">{current.title}</h2>
+          <p className="text-cyan-300 text-sm md:text-lg font-semibold tracking-wide">{current.subtitle}</p>
+          <p className="text-slate-200 text-sm md:text-base leading-relaxed min-h-[82px] md:min-h-[96px]">{typedBody}</p>
+        </div>
+
+        <div className="relative mt-7 flex items-center gap-2">
+          {sequence.map((step, idx) => (
+            <div key={step.chapter} className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className={`h-full transition-all duration-500 ${
+                  idx < phase ? 'w-full bg-cyan-400'
+                    : idx === phase ? 'w-full bg-cyan-500/70 animate-pulse'
+                      : 'w-0 bg-cyan-400'
+                }`}
+              />
             </div>
           ))}
         </div>
+
+        <div className="relative mt-7 flex items-center justify-between gap-3">
+          <p className="text-[10px] md:text-xs text-slate-400 font-mono uppercase tracking-[0.22em]">
+            {ready ? "Séquence terminée - accès disponible" : 'Transmission en cours...'}
+          </p>
+          <button
+            onClick={onEnter}
+            className="group bg-cyan-600 hover:bg-cyan-500 text-white px-7 py-3 rounded-2xl font-black uppercase tracking-[0.24em] transition-all hover:scale-105 active:scale-95 flex items-center gap-3 text-xs md:text-sm"
+          >
+            Entrer <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+          </button>
+        </div>
       </div>
     </div>
-    <button onClick={onNext} className="bg-cyan-900/10 hover:bg-cyan-900/30 text-cyan-400 px-8 md:px-14 py-2.5 md:py-4 rounded-full font-black border-2 border-cyan-500/20 transition-all flex items-center gap-3 md:gap-5 uppercase tracking-[0.16em] md:tracking-[0.25em] shadow-2xl hover:scale-105 active:scale-95 text-xs md:text-sm">
-      FRAGMENT SUIVANT <ChevronRight size={22} />
-    </button>
-  </div>
-);
+  );
+};
 
 const GameGuide = ({ title, steps }) => (
   <div className="w-full max-w-[1200px] bg-slate-900/45 border border-slate-800 rounded-2xl px-4 py-3 shrink-0">
@@ -155,6 +344,20 @@ const GameGuide = ({ title, steps }) => (
           <span className="text-cyan-400 font-black mr-1">{i + 1}.</span>
           {step}
         </p>
+      ))}
+    </div>
+  </div>
+);
+
+const ActionHintPanel = ({ title, items }) => (
+  <div className="w-full max-w-[1200px] bg-slate-900/30 border border-slate-800 rounded-2xl px-3 py-3 shrink-0">
+    <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-300 mb-2 font-black">{title}</p>
+    <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-2">
+      {items.map((item) => (
+        <div key={item.action} className="bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2">
+          <p className="text-[10px] text-cyan-300 font-black uppercase tracking-wide">{item.action}</p>
+          <p className="text-[10px] text-slate-300 leading-snug mt-1">{item.effect}</p>
+        </div>
       ))}
     </div>
   </div>
@@ -263,10 +466,34 @@ const Level1Engine = ({ onComplete }) => {
 
       fragments.forEach((f) => {
         if (!f.collected && f.type === step) {
-          ctx.fillStyle = '#f59e0b';
+          const bob = Math.sin(time * 0.008 + f.type) * 3;
+          const tilt = Math.sin(time * 0.003 + f.type) * 0.12;
+          ctx.save();
+          ctx.translate(f.x, f.y + bob);
+          ctx.rotate(tilt);
+
+          // Mini "morceau de cintre": arc + deux montants en bois
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 6;
           ctx.beginPath();
-          ctx.arc(f.x, f.y, 18, 0, 6.28);
+          ctx.arc(0, 8, 16, Math.PI * 1.08, Math.PI * 1.92);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 8, 13, Math.PI * 1.08, Math.PI * 1.92);
+          ctx.stroke();
+
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(-11, 7, 4, 14);
+          ctx.fillRect(7, 7, 4, 14);
+
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(0, -6, 2.6, 0, 6.28);
           ctx.fill();
+          ctx.restore();
         }
       });
 
@@ -297,7 +524,7 @@ const Level1Engine = ({ onComplete }) => {
         title="Niveau 1 - Restaurer le cintre"
         steps={[
           'Déplace-toi avec Flèches ou QD, saute avec Haut/Z/W/Espace.',
-          "Récupère les 3 fragments orange dans l'ordre pour débloquer la plateforme finale.",
+          "Récupère les 3 morceaux de cintre dans l'ordre pour débloquer la plateforme finale.",
           "Atterris sur la plateforme verte d'arrivée après les 3 fragments pour valider.",
         ]}
       />
@@ -307,39 +534,99 @@ const Level1Engine = ({ onComplete }) => {
 
 const Level2Engine = ({ onComplete }) => {
   const canvasRef = useRef(null);
+  const assistPulseRef = useRef(0);
   const [cables, setCables] = useState([]);
-  const [trainX, setTrainX] = useState(-500);
+  const [trainX, setTrainX] = useState(-200);
   const [stress, setStress] = useState(0);
   const [phase, setPhase] = useState('build');
   const [imbalanceScore, setImbalanceScore] = useState(0);
-  const [status, setStatus] = useState("Configure les câbles puis lance la simulation.");
+  const [status, setStatus] = useState("Commande unique: clique les points pour poser/enlever des câbles, puis lance.");
+  const [wind, setWind] = useState(0);
+  const [integrity, setIntegrity] = useState(100);
+  const [runScore, setRunScore] = useState(0);
+  const [assistCharges, setAssistCharges] = useState(4);
+  const [assistLevel, setAssistLevel] = useState(0);
   const [breakFx, setBreakFx] = useState(null);
   const [breakTick, setBreakTick] = useState(0);
   const resetTimeoutRef = useRef(null);
+
   const points = useMemo(() => {
     const anchors = [];
     for (let x = 120; x <= 680; x += 40) anchors.push({ x, y: 450 });
     return anchors;
   }, []);
-  const minCables = 10;
+  const minCables = 9;
   const maxCables = 15;
-  const minPerZone = 2;
-  const failureThreshold = 78;
-  const recommendedPattern = useMemo(() => [0, 2, 4, 5, 6, 8, 9, 11, 12, 13], []);
+  const minPerZone = 3;
+  const failureThreshold = 88;
+  const passScoreThreshold = 76;
+  const standardCost = 8;
+  const autoReinforcedLimit = 3;
+  const braceCost = 12;
+  const initialBudget = 150;
 
   const zoneStats = useMemo(() => {
-    const left = cables.filter((idx) => points[idx].x < 300).length;
-    const center = cables.filter((idx) => points[idx].x >= 300 && points[idx].x <= 500).length;
+    const left = cables.filter((idx) => points[idx].x < 320).length;
+    const center = cables.filter((idx) => points[idx].x >= 320 && points[idx].x <= 500).length;
     const right = cables.filter((idx) => points[idx].x > 500).length;
     return { left, center, right };
   }, [cables, points]);
+
+  const reinforcedCables = useMemo(
+    () => cables.filter((idx) => points[idx].x >= 320 && points[idx].x <= 500).slice(0, autoReinforcedLimit),
+    [cables, points, autoReinforcedLimit]
+  );
+  const reinforcedSet = useMemo(() => new Set(reinforcedCables), [reinforcedCables]);
+  const centerBrace = useMemo(() => zoneStats.center >= 4 && cables.length >= 11, [zoneStats.center, cables.length]);
+
+  const spentBudget = useMemo(
+    () => cables.length * standardCost + (centerBrace ? braceCost : 0),
+    [cables.length, centerBrace, standardCost, braceCost]
+  );
+  const budgetLeft = initialBudget - spentBudget;
+
+  const cableProfile = useMemo(() => {
+    const sorted = [...cables].sort((a, b) => a - b);
+    let maxGap = 0;
+    let adjacentPairs = 0;
+    for (let i = 1; i < sorted.length; i += 1) {
+      const gap = sorted[i] - sorted[i - 1];
+      if (gap > maxGap) maxGap = gap;
+      if (gap === 1) adjacentPairs += 1;
+    }
+    return { maxGap, adjacentPairs };
+  }, [cables]);
 
   const launchReady =
     cables.length >= minCables &&
     cables.length <= maxCables &&
     zoneStats.left >= minPerZone &&
     zoneStats.center >= minPerZone &&
-    zoneStats.right >= minPerZone;
+    zoneStats.right >= minPerZone &&
+    budgetLeft >= 0;
+
+  const toggleCable = useCallback((idx) => {
+    if (phase !== 'build') return;
+
+    if (cables.includes(idx)) {
+      setCables((prev) => prev.filter((c) => c !== idx));
+      setStatus('Câble retiré.');
+      return;
+    }
+
+    if (cables.length >= maxCables) {
+      setStatus(`Maximum ${maxCables} haubans atteint.`);
+      return;
+    }
+
+    if (budgetLeft < standardCost) {
+      setStatus("Budget insuffisant.");
+      return;
+    }
+
+    setCables((prev) => [...prev, idx].sort((a, b) => a - b));
+    setStatus('Câble ajouté.');
+  }, [phase, cables, maxCables, budgetLeft, standardCost]);
 
   useEffect(() => {
     return () => {
@@ -369,8 +656,10 @@ const Level2Engine = ({ onComplete }) => {
   useEffect(() => {
     if (phase !== 'sim') return;
     let frame;
-    let x = -120;
+    let x = -180;
     let peakStress = 0;
+    let frameCount = 0;
+    let qualityAccumulator = 0;
 
     const failRun = (currentX) => {
       const near = cables.filter((idx) => Math.abs(points[idx].x - currentX) < 120);
@@ -379,60 +668,124 @@ const Level2Engine = ({ onComplete }) => {
       if (snapped !== null) {
         setBreakFx({ idx: snapped, x: points[snapped].x, y: points[snapped].y, start: performance.now() });
       }
+      assistPulseRef.current = 0;
+      setAssistLevel(0);
       setPhase('failed');
-      setStatus('Échec: câble rompu sous surcharge. Recompose les câbles.');
+      setStatus('Rupture locale: ajuste la répartition et relance.');
       if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
       resetTimeoutRef.current = setTimeout(() => {
         setPhase('build');
         setStress(0);
-        setTrainX(-500);
+        setTrainX(-200);
         setImbalanceScore(0);
-        setStatus("Configure les câbles puis lance la simulation.");
-      }, 760);
+        setWind(0);
+        setIntegrity(100);
+        setAssistCharges(4);
+        setStatus("Analyse terminée. Repars sur une config simple puis relance.");
+      }, 950);
     };
 
     const loop = (time = 0) => {
-      const baseSpeed = 3.6;
-      const jitter = Math.sin((time + x * 4) * 0.012) * 1.15;
+      const gust = Math.sin(time * 0.0022) + Math.sin(time * 0.0008 + x * 0.03) * 0.92;
+      const windForce = clampValue(gust, -2, 2);
+      const baseSpeed = 2.65 + Math.max(0, windForce) * 0.7;
+      const jitter = Math.sin((time + x * 3.7) * 0.011) * 0.32;
       x += baseSpeed + jitter;
-      setTrainX(x);
+      frameCount += 1;
 
       const leftLoad = cables.filter((idx) => points[idx].x < 400).length;
       const rightLoad = cables.filter((idx) => points[idx].x > 400).length;
       const imbalance = Math.abs(leftLoad - rightLoad);
-      setImbalanceScore(imbalance);
+      const centerCount = cables.filter((idx) => points[idx].x >= 340 && points[idx].x <= 480).length;
+      const nearIndices = cables.filter((idx) => Math.abs(points[idx].x - (x + 45)) < 125);
+      const wideIndices = cables.filter((idx) => Math.abs(points[idx].x - (x + 45)) < 195);
+      const supportNearTrain = nearIndices.reduce((sum, idx) => sum + (reinforcedSet.has(idx) ? 22 : 14), 0);
+      const supportWide = wideIndices.reduce((sum, idx) => sum + (reinforcedSet.has(idx) ? 10 : 5), 0);
+      const spanGapPenalty = cableProfile.maxGap > 3 ? (cableProfile.maxGap - 3) * 5.3 : 0;
+      const clusteringPenalty = cableProfile.adjacentPairs * 1.4;
+      const centerPenalty = x > 320 && x < 520 ? Math.max(0, 3 - centerCount) * 7 : 0;
 
-      const nearbyDemand = points.filter((point) => x > point.x - 130 && x < point.x + 130).length * 17;
-      const supportNearTrain = cables.filter((idx) => points[idx].x > x - 130 && points[idx].x < x + 130).length * 22;
-      const gust = 6 + Math.abs(Math.sin(time * 0.006 + x * 0.04)) * 14;
-      const resonance = x > 430 && x < 730 ? 12 : 0;
+      const windPenalty = 8 + Math.abs(windForce) * 10;
+      const resonance = x > 350 && x < 560 ? 8 : 0;
+      const convoyOscillation = (Math.sin(time * 0.019 + x * 0.08) + 1) * 2.8;
       const spreadPenalty =
-        (zoneStats.left < minPerZone ? 12 : 0) +
-        (zoneStats.center < minPerZone ? 16 : 0) +
-        (zoneStats.right < minPerZone ? 12 : 0);
+        (zoneStats.left < minPerZone ? 10 : 0) +
+        (zoneStats.center < minPerZone ? 14 : 0) +
+        (zoneStats.right < minPerZone ? 10 : 0);
 
-      const sorted = [...cables].sort((a, b) => a - b);
-      let adjacentPairs = 0;
-      for (let i = 1; i < sorted.length; i += 1) {
-        if (sorted[i] - sorted[i - 1] === 1) adjacentPairs += 1;
-      }
-      const clusteringPenalty = adjacentPairs * 2;
-      const nextStress = Math.min(
-        100,
-        Math.max(0, nearbyDemand + gust + resonance + imbalance * 9 + spreadPenalty + clusteringPenalty - supportNearTrain)
+      const reinforcedBonus = reinforcedCables.length * 3;
+      const braceRelief = centerBrace ? (x > 300 && x < 540 ? 22 : 8) : 0;
+      const pulseRelief = assistPulseRef.current > 0 ? 30 + Math.sin(time * 0.018) * 3 : 0;
+      if (assistPulseRef.current > 0) assistPulseRef.current = Math.max(0, assistPulseRef.current - 13);
+
+      const demand = 50 + windPenalty + resonance + convoyOscillation;
+      const supportRelief = supportNearTrain + supportWide + reinforcedBonus + braceRelief + pulseRelief;
+      const nextStress = clampValue(
+        demand + imbalance * 4.8 + spreadPenalty + spanGapPenalty * 0.8 + centerPenalty * 0.9 + clusteringPenalty * 0.85 - supportRelief,
+        0,
+        100
       );
 
+      if (nextStress > 84 && assistCharges > 0 && assistPulseRef.current <= 0) {
+        assistPulseRef.current = 260;
+        setAssistCharges((prev) => Math.max(0, prev - 1));
+        setStatus('Auto-correction anti-vent activée.');
+      }
+
       peakStress = Math.max(peakStress, nextStress);
-      setStress(peakStress);
+      qualityAccumulator += Math.max(0, 100 - nextStress);
+
+      if (frameCount % 2 === 0) {
+        setTrainX(x);
+        setStress(peakStress);
+        setImbalanceScore(imbalance);
+        setWind(windForce);
+        setIntegrity(Math.max(0, Math.round(100 - peakStress)));
+        setAssistLevel(Math.round((assistPulseRef.current / 280) * 100));
+      }
 
       if (peakStress >= failureThreshold) {
         failRun(x);
         return;
       }
 
-      if (x > 930) {
-        setStatus('Succès: franchissement validé.');
-        onComplete();
+      if (x > 880) {
+        const avgQuality = qualityAccumulator / Math.max(1, frameCount);
+        const economyBonus = Math.max(0, budgetLeft) * 0.12;
+        const techBonus = reinforcedCables.length * 2 + (centerBrace ? 6 : 0);
+        const stabilityBonus = Math.max(0, 100 - peakStress) * 0.25;
+        const gapPenalty = cableProfile.maxGap > 3 ? (cableProfile.maxGap - 3) * 6 : 0;
+        const finalScore = Math.round(
+          clampValue(
+            avgQuality * 0.78 + economyBonus + techBonus + stabilityBonus - imbalance * 4.5 - gapPenalty,
+            0,
+            100
+          )
+        );
+        assistPulseRef.current = 0;
+        setAssistLevel(0);
+        setRunScore(finalScore);
+        if (finalScore < passScoreThreshold) {
+          setPhase('failed');
+          setStatus(`Passage insuffisant (${finalScore}/${passScoreThreshold}) : améliore la répartition et relance.`);
+          if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
+          resetTimeoutRef.current = setTimeout(() => {
+            setPhase('build');
+            setStress(0);
+            setTrainX(-200);
+            setImbalanceScore(0);
+            setWind(0);
+            setIntegrity(100);
+            setAssistCharges(4);
+            setStatus("Analyse terminée. Repars sur une config simple puis relance.");
+          }, 1050);
+          return;
+        }
+
+        setPhase('success');
+        setStatus(finalScore >= 85 ? 'Passage validé: ingénierie maîtrisée.' : 'Passage validé: structure sûre, optimisation possible.');
+        if (resetTimeoutRef.current) clearTimeout(resetTimeoutRef.current);
+        resetTimeoutRef.current = setTimeout(() => onComplete(), 1200);
         return;
       }
 
@@ -441,33 +794,200 @@ const Level2Engine = ({ onComplete }) => {
 
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [phase, cables, onComplete, points, zoneStats.left, zoneStats.center, zoneStats.right]);
+  }, [
+    phase,
+    cables,
+    onComplete,
+    points,
+    zoneStats.left,
+    zoneStats.center,
+    zoneStats.right,
+    cableProfile.maxGap,
+    cableProfile.adjacentPairs,
+    reinforcedSet,
+    reinforcedCables.length,
+    centerBrace,
+    budgetLeft,
+    minPerZone,
+    passScoreThreshold,
+    assistCharges,
+  ]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#020617';
+    const now = performance.now();
+    const deckY = 450;
+    const leftTowerX = 100;
+    const rightTowerX = 700;
+
+    const cableYAt = (x) => {
+      const t = clampValue((x - leftTowerX) / (rightTowerX - leftTowerX), 0, 1);
+      const sag = 72 + Math.sin(now * 0.0013) * 2.5;
+      return 120 + (1 - (2 * t - 1) ** 2) * sag;
+    };
+
+    const sky = ctx.createLinearGradient(0, 0, 0, 600);
+    sky.addColorStop(0, '#030b1e');
+    sky.addColorStop(1, '#071028');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 800, 600);
-    ctx.fillStyle = 'rgba(244,63,94,0.12)';
-    ctx.fillRect(330, 340, 140, 180);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(40, 450, 720, 30);
+
+    ctx.fillStyle = 'rgba(30,41,59,0.45)';
+    ctx.fillRect(0, 470, 800, 130);
+    for (let y = 480; y < 600; y += 22) {
+      const alpha = 0.05 + ((y - 480) / 120) * 0.08;
+      ctx.strokeStyle = `rgba(34,211,238,${alpha})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, y + Math.sin(now * 0.004 + y * 0.04) * 3);
+      ctx.bezierCurveTo(230, y - 4, 560, y + 4, 800, y + Math.cos(now * 0.004 + y * 0.03) * 3);
+      ctx.stroke();
+    }
+
+    const dangerPulse = 0.12 + Math.sin(now * 0.006) * 0.03;
+    ctx.fillStyle = `rgba(244,63,94,${dangerPulse})`;
+    ctx.fillRect(332, 332, 136, 168);
+
+    const drawTower = (x) => {
+      ctx.fillStyle = '#273449';
+      ctx.fillRect(x - 18, 120, 36, 330);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x - 12, 130, 24, 310);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      for (let y = 150; y < 430; y += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x - 12, y);
+        ctx.lineTo(x + 12, y + 24);
+        ctx.moveTo(x + 12, y);
+        ctx.lineTo(x - 12, y + 24);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x - 24, 445, 48, 10);
+    };
+
+    drawTower(leftTowerX);
+    drawTower(rightTowerX);
+
+    ctx.strokeStyle = '#4fd1ff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = leftTowerX; x <= rightTowerX; x += 10) {
+      const y = cableYAt(x);
+      if (x === leftTowerX) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.2;
+    points.forEach((point) => {
+      ctx.beginPath();
+      ctx.moveTo(point.x, cableYAt(point.x));
+      ctx.lineTo(point.x, deckY);
+      ctx.stroke();
+    });
 
     cables.forEach((idx) => {
       const isSnapped = breakFx && breakFx.idx === idx;
       if (isSnapped) return;
-      ctx.strokeStyle = phase === 'sim' && Math.abs(points[idx].x - trainX) < 120 ? '#f43f5e' : '#06b6d4';
-      ctx.lineWidth = 4;
+      const point = points[idx];
+      const isReinforced = reinforcedSet.has(idx);
+      const localLoad = phase === 'sim' && Math.abs(point.x - (trainX + 45)) < 120;
+      ctx.strokeStyle = isReinforced ? (localLoad ? '#fb923c' : '#fbbf24') : localLoad ? '#f43f5e' : '#22d3ee';
+      ctx.lineWidth = isReinforced ? (localLoad ? 6 : 4.8) : localLoad ? 4.8 : 3.4;
       ctx.beginPath();
-      ctx.moveTo(points[idx].x < 400 ? 100 : 700, 120);
-      ctx.lineTo(points[idx].x, points[idx].y);
+      ctx.moveTo(point.x, cableYAt(point.x));
+      ctx.lineTo(point.x, deckY);
       ctx.stroke();
+
+      ctx.fillStyle = isReinforced ? '#fbbf24' : localLoad ? '#fb7185' : '#67e8f9';
+      ctx.beginPath();
+      ctx.arc(point.x, deckY, 6.5, 0, 6.28);
+      ctx.fill();
+      if (isReinforced) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(point.x, deckY, 9.2, 0, 6.28);
+        ctx.stroke();
+      }
     });
 
-    if (phase === 'sim') {
-      ctx.fillStyle = '#f43f5e';
-      ctx.fillRect(trainX, 425, 90, 25);
+    if (centerBrace) {
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(332, deckY + 1);
+      ctx.lineTo(400, 420);
+      ctx.lineTo(468, deckY + 1);
+      ctx.moveTo(332, 420);
+      ctx.lineTo(468, 420);
+      ctx.moveTo(332, deckY + 1);
+      ctx.lineTo(468, 420);
+      ctx.moveTo(468, deckY + 1);
+      ctx.lineTo(332, 420);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#263446';
+    ctx.fillRect(40, deckY, 720, 30);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(40, deckY, 720, 6);
+
+    ctx.strokeStyle = 'rgba(15,23,42,0.75)';
+    ctx.lineWidth = 1;
+    for (let x = 50; x < 760; x += 22) {
+      ctx.beginPath();
+      ctx.moveTo(x, deckY + 8);
+      ctx.lineTo(x + 12, deckY + 26);
+      ctx.stroke();
+    }
+
+    if (phase === 'sim' || phase === 'failed' || phase === 'success') {
+      const wheelAngle = (trainX * 0.085) % (Math.PI * 2);
+      const carX = trainX;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(carX + 8, 447, 98, 8);
+
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(carX + 12, 414, 86, 20);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(carX + 56, 400, 30, 14);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(carX + 62, 403, 10, 8);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(carX + 90, 405, 6, 10);
+
+      const wheelX = [carX + 28, carX + 52, carX + 82];
+      wheelX.forEach((wx) => {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(wx, 438, 8, 0, 6.28);
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wx, 438);
+        ctx.lineTo(wx + Math.cos(wheelAngle) * 7, 438 + Math.sin(wheelAngle) * 7);
+        ctx.moveTo(wx, 438);
+        ctx.lineTo(wx + Math.cos(wheelAngle + Math.PI / 2) * 7, 438 + Math.sin(wheelAngle + Math.PI / 2) * 7);
+        ctx.stroke();
+      });
+
+      if (phase === 'sim') {
+        for (let i = 0; i < 4; i += 1) {
+          const puffX = carX + 94 + i * 10 + Math.sin(now * 0.004 + i) * 2;
+          const puffY = 396 - i * 11 - ((now * 0.05) % 8);
+          ctx.fillStyle = `rgba(148,163,184,${0.35 - i * 0.06})`;
+          ctx.beginPath();
+          ctx.arc(puffX, puffY, 5 + i, 0, 6.28);
+          ctx.fill();
+        }
+      }
     }
 
     points.forEach((point, i) => {
@@ -480,6 +1000,16 @@ const Level2Engine = ({ onComplete }) => {
     if (breakFx) {
       const age = Math.max(0, Math.min(1, (breakTick - breakFx.start) / 720));
       const alpha = 1 - age;
+      const topY = cableYAt(breakFx.x);
+      ctx.strokeStyle = `rgba(248,113,113,${alpha})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(breakFx.x, topY);
+      ctx.lineTo(breakFx.x - 7 - age * 12, topY + 22 + age * 16);
+      ctx.moveTo(breakFx.x, 450);
+      ctx.lineTo(breakFx.x + 7 + age * 10, 438 - age * 18);
+      ctx.stroke();
+
       for (let i = 0; i < 18; i += 1) {
         const angle = (i / 18) * Math.PI * 2 + i * 0.25;
         const dist = (22 + (i % 5) * 8) * age;
@@ -489,133 +1019,216 @@ const Level2Engine = ({ onComplete }) => {
         ctx.fillRect(px, py, 3, 3);
       }
       ctx.fillStyle = `rgba(248,113,113,${alpha})`;
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText('CABLE ROMPU', breakFx.x - 52, breakFx.y - 18);
+      ctx.font = 'bold 14px monospace';
+      ctx.fillText('HAUBAN ROMPU', breakFx.x - 58, breakFx.y - 18);
     }
-  }, [cables, trainX, phase, points, breakFx, breakTick]);
+
+    if (assistLevel > 0 && phase === 'sim') {
+      const pulseAlpha = 0.08 + (assistLevel / 100) * 0.18;
+      ctx.strokeStyle = `rgba(34,211,238,${pulseAlpha})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(278, 348, 244, 136);
+    }
+
+    ctx.fillStyle = 'rgba(15,23,42,0.75)';
+    ctx.fillRect(12, 12, 210, 74);
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`VENT: ${wind >= 0 ? '+' : ''}${wind.toFixed(2)}`, 24, 33);
+    ctx.fillText(`INTEGRITE: ${Math.round(integrity)}%`, 24, 51);
+    ctx.fillText(`BUDGET: ${budgetLeft} PTS`, 24, 69);
+  }, [cables, reinforcedSet, centerBrace, trainX, phase, points, breakFx, breakTick, wind, integrity, assistLevel, budgetLeft]);
 
   return (
-    <div className="w-full flex flex-col items-center justify-center gap-2 md:gap-3 shrink-0 overflow-hidden">
-      <div className="flex gap-3 md:gap-6 flex-wrap justify-center">
+    <div className="w-full flex flex-col items-center justify-center gap-1.5 md:gap-2 shrink-0 overflow-hidden">
+      <div className="flex gap-3 md:gap-5 flex-wrap justify-center">
         <HUD label="Tension" value={`${Math.round(stress)}%`} color={stress > failureThreshold ? 'text-red-500' : 'text-cyan-400'} icon={Waves} />
         <HUD label="Câbles" value={`${cables.length}/${maxCables}`} icon={Battery} />
-        <HUD label="Asymétrie" value={`${imbalanceScore}`} color={imbalanceScore > 2 ? 'text-red-500' : 'text-cyan-400'} icon={Binary} />
-        <HUD label="Objectif" value="1 PASSAGE" color="text-cyan-400" icon={Layers} />
+        <HUD label="Budget" value={`${budgetLeft} pts`} color={budgetLeft < 20 ? 'text-red-500' : 'text-cyan-400'} icon={Layers} />
+        <HUD label="Intégrité" value={`${integrity}%`} color={integrity < 40 ? 'text-red-500' : 'text-cyan-400'} icon={ShieldCheck} />
       </div>
+
+      <p className="text-[10px] text-slate-400 text-center">
+        Vent {wind >= 0 ? '+' : ''}{wind.toFixed(2)} | Asymétrie {imbalanceScore} | Impulsions {assistCharges} | Score {runScore}
+      </p>
+
       <div className="relative border-4 border-slate-800 rounded-3xl overflow-hidden aspect-[4/3] w-full max-w-[1200px] max-h-[52vh] bg-slate-950 shrink min-h-0 shadow-2xl">
         <canvas ref={canvasRef} width={800} height={600} className="w-full h-full block" />
       </div>
-      <div className="flex gap-1 justify-center flex-wrap shrink-0 px-2 md:px-8">
+
+      <p className="text-[10px] text-slate-300 text-center">
+        Commande unique: clique un numéro pour poser/enlever un hauban.
+      </p>
+
+      <div className="flex gap-1.5 justify-center flex-wrap shrink-0 px-2 md:px-8">
         {points.map((_, i) => (
           <button
             key={i}
-            onClick={() =>
-              setCables((prev) => (prev.includes(i) ? prev.filter((c) => c !== i) : prev.length < maxCables ? [...prev, i] : prev))
-            }
-            className={`w-9 h-9 rounded-xl font-mono text-[10px] border-2 transition-all ${cables.includes(i) ? 'bg-cyan-600 border-cyan-400 text-white shadow-lg scale-110' : 'bg-slate-800 border-slate-700 text-slate-500 hover:border-cyan-500'}`}
+            onClick={() => toggleCable(i)}
+            className={`w-9 h-9 rounded-full font-mono text-[10px] border-2 transition-all ${
+              cables.includes(i)
+                ? reinforcedSet.has(i)
+                  ? 'bg-amber-500 border-amber-200 text-slate-950 shadow-[0_0_18px_rgba(251,191,36,0.55)] scale-110'
+                  : 'bg-cyan-500 border-cyan-200 text-white shadow-[0_0_18px_rgba(34,211,238,0.55)] scale-110'
+                : 'bg-slate-800 border-slate-700 text-slate-500 hover:border-cyan-500'
+            }`}
           >
             {i + 1}
           </button>
         ))}
       </div>
-      <p className="text-[10px] text-slate-400 text-center">
-        Conditions de lancement: {minCables} à {maxCables} câbles et au moins {minPerZone} par zone (G/C/D).
-      </p>
+
       <button
         disabled={!launchReady || phase !== 'build'}
         onClick={() => {
-          setStatus("Simulation en cours...");
+          assistPulseRef.current = 0;
+          setAssistLevel(0);
+          setRunScore(0);
+          setStress(0);
+          setWind(0);
+          setIntegrity(100);
+          setAssistCharges(4);
+          setStatus('Simulation en cours...');
           setPhase('sim');
         }}
-        className={`w-full max-w-[1200px] py-3 md:py-4 rounded-[1.5rem] font-black uppercase transition-all text-xs shrink-0 ${launchReady && phase === 'build' ? 'bg-green-600 text-white shadow-xl' : 'bg-slate-800 text-slate-600'}`}
-      >
-        {phase === 'sim' ? 'SIMULATION EN COURS...' : phase === 'failed' ? 'CÂBLE ROMPU...' : 'LANCER LA SIMULATION CRITIQUE'}
-      </button>
-      <p className="text-[10px] text-slate-300 text-center">{status}</p>
-      <button
-        onClick={() => setCables(recommendedPattern)}
-        disabled={phase !== 'build'}
-        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wide border transition-all ${
-          phase === 'build'
-            ? 'border-cyan-500/40 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20'
-            : 'border-slate-700 text-slate-500 bg-slate-900/40'
+        className={`w-full max-w-[1200px] py-3.5 md:py-4 rounded-[1.3rem] border-2 font-black uppercase transition-all text-xs shrink-0 ${
+          launchReady && phase === 'build'
+            ? 'bg-green-600 text-white border-green-300 shadow-[0_0_28px_rgba(34,197,94,0.45)]'
+            : 'bg-slate-800 text-slate-600 border-slate-700'
         }`}
       >
-        APPLIQUER CONFIG CONSEILLÉE
+        {phase === 'sim' ? 'SIMULATION EN COURS...' : phase === 'failed' ? 'HAUBAN ROMPU...' : 'LANCER LE TEST DE CHARGE'}
       </button>
-      <div className="hidden xl:block w-full">
-        <GameGuide
-          title="Niveau 2 - Équilibrer la suspension"
-          steps={[
-            `Place entre ${minCables} et ${maxCables} câbles, avec minimum ${minPerZone} à gauche, ${minPerZone} au centre et ${minPerZone} à droite.`,
-            'Évite les câbles trop regroupés: la tension monte vite quand le train passe sur une zone dense.',
-            `Réussite = le train traverse une fois sans dépasser ${failureThreshold}% de tension.`,
-          ]}
-        />
-      </div>
+
+      <p className="text-[10px] text-slate-400 text-center">
+        Lancement: {minCables}-{maxCables} haubans, min {minPerZone}/zone, budget {'>='} 0, score requis {passScoreThreshold}+.
+      </p>
+      <p className="text-[10px] text-slate-400 text-center">
+        Renforts centraux et correction anti-vent gérés automatiquement.
+      </p>
+      <p className="text-[10px] text-slate-300 text-center">{status}</p>
     </div>
   );
 };
 
 const Level3Engine = ({ onComplete }) => {
-  const [balance, setBalance] = useState(50);
+  const [compression, setCompression] = useState(50);
   const [target, setTarget] = useState(50);
-  const [time, setTime] = useState(25);
+  const [stabilization, setStabilization] = useState(0);
+  const [risk, setRisk] = useState(0);
+  const [assistCharges, setAssistCharges] = useState(3);
   const [success, setSuccess] = useState(false);
+
+  const compressionRef = useRef(compression);
+  const targetRef = useRef(target);
+  const successRef = useRef(success);
+
+  useEffect(() => { compressionRef.current = compression; }, [compression]);
+  useEffect(() => { targetRef.current = target; }, [target]);
+  useEffect(() => { successRef.current = success; }, [success]);
 
   useEffect(() => {
     if (success) return;
 
-    const itv = setInterval(() => {
-      setTarget((prev) => Math.max(15, Math.min(85, prev + (Math.random() - 0.5) * 25)));
-    }, 1000);
+    const targetItv = setInterval(() => {
+      setTarget((prev) => clampValue(prev + (Math.random() - 0.5) * 12, 22, 78));
+    }, 1700);
 
-    const timerItv = setInterval(() => {
-      if (Math.abs(balance - target) < 6) {
-        setTime((prev) => (prev <= 0 ? (setSuccess(true), setTimeout(onComplete, 2000), 0) : prev - 1));
-      } else {
-        setTime(25);
-      }
-    }, 1000);
+    const simItv = setInterval(() => {
+      const error = Math.abs(compressionRef.current - targetRef.current);
+      const inWindow = error <= 7;
+
+      setRisk((prev) => {
+        const nextRisk = clampValue(prev + (inWindow ? -2.2 : error * 0.24), 0, 100);
+        if (nextRisk >= 100) {
+          setStabilization((prevStab) => Math.max(0, prevStab - 12));
+          setTarget((prevTarget) => clampValue(prevTarget + (Math.random() > 0.5 ? 8 : -8), 22, 78));
+          return 45;
+        }
+        return nextRisk;
+      });
+      setStabilization((prev) => {
+        const next = clampValue(prev + (inWindow ? 2.1 : -1.4), 0, 100);
+        if (next >= 100 && !successRef.current) {
+          setSuccess(true);
+          setTimeout(onComplete, 1400);
+        }
+        return next;
+      });
+    }, 220);
 
     return () => {
-      clearInterval(itv);
-      clearInterval(timerItv);
+      clearInterval(targetItv);
+      clearInterval(simItv);
     };
-  }, [balance, target, success, onComplete]);
+  }, [success, onComplete]);
+
+  const useAssist = () => {
+    if (success || assistCharges <= 0) return;
+    setAssistCharges((prev) => Math.max(0, prev - 1));
+    setCompression((prev) => Math.round(prev + (target - prev) * 0.55));
+    setRisk((prev) => Math.max(0, prev - 10));
+  };
+
+  const targetY = 210 - target * 1.45;
+  const compressionY = 210 - compression * 1.45;
+  const error = Math.abs(compression - target);
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-8 overflow-hidden shrink-0">
-      <div className="flex gap-10 shrink-0">
-        <HUD label="Stable" value={time > 0 ? `${time}s` : 'VERROUILLÉ'} color={time < 10 ? 'text-red-500 animate-pulse' : 'text-green-500'} icon={Timer} />
+    <div className="w-full h-full flex flex-col items-center justify-center gap-6 overflow-hidden shrink-0">
+      <div className="flex gap-4 md:gap-8 shrink-0 flex-wrap justify-center">
+        <HUD label="Stabilisation" value={`${Math.round(stabilization)}%`} color={stabilization > 70 ? 'text-green-500' : 'text-cyan-400'} icon={Timer} />
+        <HUD label="Écart" value={`${Math.round(error)}%`} color={error <= 8 ? 'text-green-500' : 'text-yellow-400'} icon={Gauge} />
+        <HUD label="Risque" value={`${Math.round(risk)}%`} color={risk > 65 ? 'text-red-500' : 'text-cyan-400'} icon={AlertTriangle} />
+        <HUD label="Aide" value={`${assistCharges}`} color={assistCharges === 0 ? 'text-red-500' : 'text-cyan-400'} icon={Zap} />
       </div>
-      <div className="relative w-full max-w-[600px] h-[220px] flex items-end justify-center shrink-0 drop-shadow-[0_0_50px_rgba(6,182,212,0.3)]">
-        <svg width="500" height="250" viewBox="0 0 500 250">
-          <path d={`M 0 200 Q 250 ${200 - target * 2.8} 500 200`} stroke="#1e293b" fill="none" strokeWidth="18" strokeDasharray="20,10" />
-          <path d={`M 0 200 Q 250 ${200 - balance * 2.8} 500 200`} stroke="#06b6d4" fill="none" strokeWidth="14" className="transition-all duration-300" />
-          <line x1="0" y1="200" x2="500" y2="200" stroke="#f43f5e" strokeWidth="12" />
+
+      <div className="relative w-full max-w-[760px] h-[280px] flex items-end justify-center shrink-0 drop-shadow-[0_0_60px_rgba(6,182,212,0.28)]">
+        <svg width="700" height="280" viewBox="0 0 700 280">
+          <rect x="0" y="0" width="700" height="280" fill="rgba(2,6,23,0.4)" rx="18" />
+          <line x1="35" y1="210" x2="665" y2="210" stroke="#f43f5e" strokeWidth="10" />
+          <path d={`M 35 210 Q 350 ${targetY - 12} 665 210`} stroke="rgba(248,113,113,0.35)" fill="none" strokeWidth="7" strokeDasharray="10,8" />
+          <path d={`M 35 210 Q 350 ${targetY + 12} 665 210`} stroke="rgba(248,113,113,0.35)" fill="none" strokeWidth="7" strokeDasharray="10,8" />
+          <path d={`M 35 210 Q 350 ${targetY} 665 210`} stroke="#f43f5e" fill="none" strokeWidth="6" />
+          <path d={`M 35 210 Q 350 ${compressionY} 665 210`} stroke="#22d3ee" fill="none" strokeWidth="10" className="transition-all duration-200" />
+          <circle cx="580" cy={targetY} r="8" fill="#f43f5e" opacity="0.9" />
         </svg>
       </div>
-      <div className="w-full max-w-xl space-y-6 px-12 z-10 shrink-0 text-center">
-        <div className="flex justify-between text-[11px] font-mono text-cyan-500 uppercase font-black">
-          <span>Compression : {Math.round(balance)}%</span>
-          <span>Vibration : {Math.round(target)}%</span>
+
+      <div className="w-full max-w-3xl space-y-4 px-6 md:px-10 z-10 shrink-0 text-center">
+        <div className="bg-slate-900/45 border border-slate-700 rounded-2xl p-4">
+          <div className="flex justify-between text-[11px] font-mono text-cyan-400 uppercase font-black mb-2">
+            <span>Compression</span>
+            <span>{Math.round(compression)}% / cible {Math.round(target)}%</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={compression}
+            onChange={(e) => setCompression(parseInt(e.target.value, 10))}
+            className="w-full h-8 bg-slate-800 rounded-full appearance-none accent-cyan-500 cursor-pointer shadow-inner border-4 border-slate-700"
+          />
         </div>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={balance}
-          onChange={(e) => setBalance(parseInt(e.target.value, 10))}
-          className="w-full h-8 bg-slate-800 rounded-full appearance-none accent-cyan-500 cursor-pointer shadow-inner border-4 border-slate-700"
-        />
+        <button
+          onClick={useAssist}
+          disabled={assistCharges <= 0 || success}
+          className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-wide border transition-all ${
+            assistCharges > 0 && !success
+              ? 'border-cyan-500/40 text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/20'
+              : 'border-slate-700 text-slate-500 bg-slate-900/40'
+          }`}
+        >
+          Ajustement assisté ({assistCharges})
+        </button>
       </div>
+
       <GameGuide
-        title="Niveau 3 - Stabiliser l'arc Bow-String"
+        title="Niveau 3 - Bow-String simplifié"
         steps={[
-          "Ajuste le curseur pour aligner Compression sur Vibration en continu.",
-          "Tu dois rester dans la zone de précision (écart inférieur à 6) pendant 25 secondes.",
-          "Si l'écart devient trop grand, le compteur repart à 25 secondes.",
+          "Ajuste le curseur pour rapprocher la courbe cyan de la courbe rouge.",
+          "Reste dans la zone de tolérance (écart faible) pour remplir la stabilisation.",
+          "Si ça dérive, utilise l'ajustement assisté pour te recaler rapidement.",
         ]}
       />
     </div>
@@ -623,137 +1236,286 @@ const Level3Engine = ({ onComplete }) => {
 };
 
 const Level4Engine = ({ onComplete }) => {
-  const [grid, setGrid] = useState(Array(12).fill(false));
-  const [stress, setStress] = useState(0);
-  const [hold, setHold] = useState(0);
-  const [breaches, setBreaches] = useState(0);
-  const [success, setSuccess] = useState(false);
-  const [criticalNodes, setCriticalNodes] = useState([1, 10]);
-  const holdTarget = 6;
+  const nodePositions = useMemo(
+    () => [
+      { x: 130, y: 115 }, { x: 330, y: 105 }, { x: 530, y: 105 }, { x: 730, y: 115 },
+      { x: 130, y: 240 }, { x: 330, y: 235 }, { x: 530, y: 235 }, { x: 730, y: 240 },
+      { x: 130, y: 365 }, { x: 330, y: 375 }, { x: 530, y: 375 }, { x: 730, y: 365 },
+    ],
+    []
+  );
+  const edges = useMemo(
+    () => [
+      [0, 1], [1, 2], [2, 3],
+      [4, 5], [5, 6], [6, 7],
+      [8, 9], [9, 10], [10, 11],
+      [0, 4], [4, 8], [1, 5], [5, 9], [2, 6], [6, 10], [3, 7], [7, 11],
+      [0, 5], [1, 4], [1, 6], [2, 5], [2, 7], [3, 6], [4, 9], [5, 8], [5, 10], [6, 9], [6, 11], [7, 10],
+    ],
+    []
+  );
 
-  const pickCriticalPair = useCallback((exclude = []) => {
+  const [grid, setGrid] = useState(Array(12).fill(false));
+  const [stress, setStress] = useState(20);
+  const [stabilization, setStabilization] = useState(0);
+  const [criticalNodes, setCriticalNodes] = useState([1, 10]);
+  const [breaches, setBreaches] = useState(0);
+  const [shockFx, setShockFx] = useState(null);
+  const [status, setStatus] = useState("Active les nœuds et garde les deux nœuds critiques allumés.");
+  const [success, setSuccess] = useState(false);
+
+  const activeCount = grid.filter(Boolean).length;
+  const criticalOnlineCount = criticalNodes.filter((idx) => grid[idx]).length;
+
+  const pickNodes = useCallback((count, exclude = []) => {
     const available = Array.from({ length: 12 }, (_, idx) => idx).filter((idx) => !exclude.includes(idx));
-    const first = available[Math.floor(Math.random() * available.length)];
-    const secondPool = available.filter((idx) => idx !== first);
-    const second = secondPool[Math.floor(Math.random() * secondPool.length)];
-    return [first, second];
+    const picked = [];
+    while (picked.length < count && available.length > 0) {
+      const pos = Math.floor(Math.random() * available.length);
+      picked.push(available.splice(pos, 1)[0]);
+    }
+    return picked;
   }, []);
 
   useEffect(() => {
-    if (success) return;
-    const itv = setInterval(() => {
-      setCriticalNodes((prev) => pickCriticalPair(prev));
-    }, 2400);
-    return () => clearInterval(itv);
-  }, [success, pickCriticalPair]);
+    if (!shockFx) return;
+    const t = setTimeout(() => setShockFx(null), 760);
+    return () => clearTimeout(t);
+  }, [shockFx]);
 
   useEffect(() => {
     if (success) return;
     const itv = setInterval(() => {
-      const activeCount = grid.filter(Boolean).length;
-      const rows = [
-        grid.slice(0, 4).filter(Boolean).length,
-        grid.slice(4, 8).filter(Boolean).length,
-        grid.slice(8, 12).filter(Boolean).length,
-      ];
-      const rowBalance = Math.abs(rows[0] - rows[1]) + Math.abs(rows[1] - rows[2]);
-      const criticalOnline = criticalNodes.every((idx) => grid[idx]);
-      const criticalPenalty = criticalOnline ? 0 : 7.8;
-      const gust = Math.random() < 0.24 ? 3.2 : 0;
-      const nextStress = Math.min(100, Math.max(0, stress + 3.4 - activeCount / 2.7 + rowBalance * 0.9 + criticalPenalty + gust));
+      setCriticalNodes((prev) => pickNodes(2, prev));
+      setStatus('Les nœuds critiques ont changé, garde-les allumés.');
+    }, 4200);
+    return () => clearInterval(itv);
+  }, [success, pickNodes]);
+
+  useEffect(() => {
+    if (success) return;
+    const itv = setInterval(() => {
+      const nextActiveCount = grid.filter(Boolean).length;
+      const nextCriticalOnline = criticalNodes.filter((idx) => grid[idx]).length;
+      const passiveLoad = 2.4 + Math.random() * 0.8;
+      const missingCriticalPenalty = (2 - nextCriticalOnline) * 7;
+      const inactivePenalty = Math.max(0, 8 - nextActiveCount) * 2;
+      const supportGain = nextActiveCount * 0.8 + nextCriticalOnline * 4;
+
+      const nextStress = clampValue(
+        stress + passiveLoad + missingCriticalPenalty + inactivePenalty - supportGain * 0.45,
+        0,
+        100
+      );
+
+      if (nextStress >= 100) {
+        setGrid(Array(12).fill(false));
+        setStress(30);
+        setStabilization((prev) => Math.max(0, prev - 22));
+        setBreaches((prev) => prev + 1);
+        setCriticalNodes(pickNodes(2));
+        setShockFx({ idx: -1, type: 'global' });
+        setStatus('Surcharge: la structure redémarre, réactive les nœuds.');
+        return;
+      }
 
       setStress(nextStress);
 
-      if (activeCount === 12 && criticalOnline && nextStress < 80) {
-        const nextHold = Math.min(holdTarget, hold + 0.35);
-        setHold(nextHold);
-        if (nextHold >= holdTarget) {
-          setSuccess(true);
-          setTimeout(onComplete, 1800);
-          return;
-        }
-      } else {
-        setHold((prev) => Math.max(0, prev - (criticalOnline ? 0.5 : 0.8)));
-      }
-
-      if (activeCount > 0 && Math.random() < (criticalOnline ? 0.12 : 0.2)) {
-        const activeIdx = grid.map((isOn, idx) => (isOn ? idx : -1)).filter((idx) => idx >= 0);
-        const rupture = activeIdx[Math.floor(Math.random() * activeIdx.length)];
-        setGrid((prev) => {
-          const next = [...prev];
-          next[rupture] = false;
+      if (nextActiveCount >= 9 && nextCriticalOnline === 2 && nextStress < 72) {
+        setStabilization((prev) => {
+          const next = Math.min(100, prev + 6);
+          if (next >= 100) {
+            setSuccess(true);
+            setStatus('Structure stabilisée.');
+            setTimeout(onComplete, 1200);
+          }
           return next;
         });
-        setBreaches((prev) => prev + 1);
+      } else {
+        setStabilization((prev) => Math.max(0, prev - 3));
       }
 
-      if (nextStress >= 100) {
-        setStress(0);
-        setGrid(Array(12).fill(false));
-        setHold(0);
-        setBreaches(0);
-        setCriticalNodes(pickCriticalPair());
+      if (nextStress > 84 && nextActiveCount > 0 && Math.random() < 0.14) {
+        const activeCandidates = grid
+          .map((isOn, idx) => (isOn ? idx : -1))
+          .filter((idx) => idx >= 0 && !criticalNodes.includes(idx));
+        if (activeCandidates.length > 0) {
+          const rupture = activeCandidates[Math.floor(Math.random() * activeCandidates.length)];
+          setGrid((prev) => {
+            const next = [...prev];
+            next[rupture] = false;
+            return next;
+          });
+          setBreaches((prev) => prev + 1);
+          setShockFx({ idx: rupture, type: 'rupture' });
+          setStatus('Une pièce a cédé: rallume le nœud qui vient de tomber.');
+        }
       }
-    }, 400);
+    }, 500);
     return () => clearInterval(itv);
-  }, [grid, stress, hold, success, criticalNodes, onComplete, pickCriticalPair]);
+  }, [grid, stress, success, criticalNodes, onComplete, pickNodes]);
 
-  const toggle = (i) => {
-    if (success || stress >= 100) return;
-    const newGrid = [...grid];
-    newGrid[i] = !newGrid[i];
-    setGrid(newGrid);
+  const handleNodeClick = (idx) => {
+    if (success) return;
+    setGrid((prev) => {
+      const next = [...prev];
+      next[idx] = !next[idx];
+      return next;
+    });
+    setStatus(grid[idx] ? 'Nœud désactivé.' : 'Nœud activé.');
   };
 
   return (
-    <div className="w-full flex flex-col items-center justify-center gap-8 shrink-0 overflow-hidden">
-      <div className="flex gap-10 shrink-0">
-        <HUD label="Stress Eiffel" value={`${Math.round(stress)}%`} color={stress > 75 ? 'text-red-500' : 'text-cyan-400'} icon={Wind} />
-        <HUD label="Nœuds" value={`${grid.filter(Boolean).length}/12`} icon={Binary} />
-        <HUD label="Verrouillage" value={`${Math.round((hold / holdTarget) * 100)}%`} color={hold > holdTarget * 0.6 ? 'text-green-500' : 'text-yellow-500'} icon={Timer} />
-        <HUD
-          label="Critiques"
-          value={criticalNodes.filter((idx) => grid[idx]).length === 2 ? 'OK' : `${criticalNodes.filter((idx) => grid[idx]).length}/2`}
-          color={criticalNodes.every((idx) => grid[idx]) ? 'text-green-500' : 'text-yellow-400'}
-          icon={Construction}
-        />
-        <HUD label="Brèches" value={`${breaches}`} color={breaches > 5 ? 'text-red-500' : 'text-cyan-400'} icon={AlertTriangle} />
+    <div className="w-full flex flex-col items-center justify-center gap-4 shrink-0 overflow-hidden">
+      <div className="flex gap-3 md:gap-6 shrink-0 flex-wrap justify-center">
+        <HUD label="Stress" value={`${Math.round(stress)}%`} color={stress > 75 ? 'text-red-500' : 'text-cyan-400'} icon={Wind} />
+        <HUD label="Stabilisation" value={`${Math.round(stabilization)}%`} color={stabilization > 70 ? 'text-green-500' : 'text-cyan-400'} icon={Timer} />
+        <HUD label="Nœuds actifs" value={`${activeCount}/12`} color={activeCount >= 9 ? 'text-green-500' : 'text-cyan-400'} icon={Layers} />
+        <HUD label="Critiques" value={`${criticalOnlineCount}/2`} color={criticalOnlineCount === 2 ? 'text-green-500' : 'text-yellow-400'} icon={Construction} />
       </div>
-      <div className="grid grid-cols-4 gap-6 p-10 bg-slate-900/60 rounded-[3rem] border-4 border-slate-800 shadow-2xl">
-        {grid.map((active, i) => (
-          <button
-            key={i}
-            onClick={() => toggle(i)}
-            className={`w-20 h-20 rounded-2xl border-4 transition-all flex items-center justify-center ${
-              active ? 'bg-cyan-600 border-white shadow-[0_0_30px_#06b6d4]' : 'bg-slate-950 border-slate-800 animate-pulse hover:border-cyan-800'
-            } ${criticalNodes.includes(i) ? (active ? 'ring-2 ring-amber-300' : 'border-amber-500') : ''}`}
-          >
-            {active ? <ShieldCheck className="text-white" size={32} /> : <Construction className="text-slate-700" size={28} />}
-          </button>
-        ))}
+
+      <div className="relative w-full max-w-[1040px] aspect-[16/8] bg-slate-950/65 border-4 border-slate-800 rounded-[2.2rem] overflow-hidden shadow-2xl">
+        <svg viewBox="0 0 860 480" className="w-full h-full">
+          <defs>
+            <linearGradient id="trussBgLite" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#0b1226" />
+              <stop offset="100%" stopColor="#020617" />
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="860" height="480" fill="url(#trussBgLite)" />
+          {shockFx && shockFx.type === 'global' && (
+            <rect x="0" y="0" width="860" height="480" fill="rgba(244,63,94,0.2)">
+              <animate attributeName="opacity" from="0.8" to="0" dur="0.7s" fill="freeze" />
+            </rect>
+          )}
+
+          {edges.map(([a, b]) => {
+            const aPos = nodePositions[a];
+            const bPos = nodePositions[b];
+            const activeEdge = grid[a] && grid[b];
+            const criticalEdge = criticalNodes.includes(a) || criticalNodes.includes(b);
+
+            return (
+              <line
+                key={`${a}-${b}`}
+                x1={aPos.x}
+                y1={aPos.y}
+                x2={bPos.x}
+                y2={bPos.y}
+                stroke={activeEdge ? (criticalEdge ? '#fbbf24' : '#22d3ee') : '#1f2937'}
+                strokeWidth={activeEdge ? 4.2 : 2.2}
+                opacity={activeEdge ? 0.95 : 0.62}
+              />
+            );
+          })}
+
+          {nodePositions.map((point, idx) => {
+            const active = grid[idx];
+            const isCritical = criticalNodes.includes(idx);
+            const isShockTarget = shockFx && shockFx.idx === idx;
+
+            return (
+              <g key={`node-${idx}`} onClick={() => handleNodeClick(idx)} className="cursor-pointer">
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={isCritical ? 34 : 30}
+                  fill="transparent"
+                  stroke={isCritical ? '#fbbf24' : 'rgba(71,85,105,0.5)'}
+                  strokeWidth={isCritical ? 3.5 : 1.8}
+                  opacity={0.86}
+                />
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r={23}
+                  fill={active ? '#0891b2' : '#0f172a'}
+                  stroke={active ? '#e2e8f0' : '#334155'}
+                  strokeWidth={3}
+                />
+                {isShockTarget && (
+                  <circle cx={point.x} cy={point.y} r={35} fill="none" stroke="#f43f5e" strokeWidth={4}>
+                    <animate attributeName="r" values="35;50;62" dur="0.65s" fill="freeze" />
+                    <animate attributeName="opacity" values="0.8;0.3;0" dur="0.65s" fill="freeze" />
+                  </circle>
+                )}
+                <text
+                  x={point.x}
+                  y={point.y + 5}
+                  textAnchor="middle"
+                  fill={active ? '#f8fafc' : '#64748b'}
+                  fontSize="11"
+                  fontWeight="700"
+                  fontFamily="monospace"
+                >
+                  {idx + 1}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
       </div>
+
+      <p className="text-[10px] text-slate-300 text-center">
+        Clique pour activer ou désactiver les nœuds. Les anneaux ambre sont les deux nœuds critiques à garder allumés.
+      </p>
+      <p className="text-[10px] text-slate-300 text-center">{status}</p>
+
       <GameGuide
-        title="Niveau 4 - Treillis Eiffel sous contraintes"
+        title="Niveau 4 - Treillis simplifié"
         steps={[
-          'Active les 12 nœuds pour former une structure complète.',
-          "Maintiens en permanence les 2 nœuds critiques (bord ambre), sinon le stress explose.",
-          'Conserve la stabilité pendant 6 secondes malgré les ruptures aléatoires.',
+          'Active au moins 9 nœuds pour créer une structure solide.',
+          'Garde en permanence les 2 nœuds critiques (anneaux ambre) actifs.',
+          "Tiens jusqu'à 100% de stabilisation sans laisser le stress atteindre 100%.",
         ]}
       />
+
+      <p className="text-[10px] text-slate-400 text-center">
+        Brèches détectées: {breaches}
+      </p>
     </div>
   );
 };
 
 const Level5Engine = ({ onComplete }) => {
   const canvasRef = useRef(null);
+  const shieldTriggerRef = useRef(0);
+  const sonarTriggerRef = useRef(0);
   const [ox, setOx] = useState(100);
   const [pressure, setPressure] = useState(0);
   const [impacts, setImpacts] = useState(0);
   const [dockProgress, setDockProgress] = useState(0);
   const [valvesOpen, setValvesOpen] = useState(0);
   const [stability, setStability] = useState(0);
-  const WORLD_W = 1100;
-  const WORLD_H = 820;
+  const [shieldPct, setShieldPct] = useState(100);
+  const [sonarCharges, setSonarCharges] = useState(4);
+  const [currentForce, setCurrentForce] = useState(0);
+  const [status, setStatus] = useState('Ouvre les vannes, évite les mines, puis verrouille le sas.');
+  const WORLD_W = 1120;
+  const WORLD_H = 840;
+
+  const triggerShield = useCallback(() => {
+    shieldTriggerRef.current += 1;
+  }, []);
+
+  const triggerSonar = useCallback(() => {
+    sonarTriggerRef.current += 1;
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        triggerShield();
+      }
+      if (e.code === 'KeyE') {
+        e.preventDefault();
+        triggerSonar();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [triggerShield, triggerSonar]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -766,27 +1528,38 @@ const Level5Engine = ({ onComplete }) => {
     let impactCount = 0;
     let dock = 0;
     let stableZone = 0;
+    let shieldEnergy = 100;
+    let shieldTimer = 0;
+    let shieldCooldown = 0;
+    let sonarLeft = 4;
+    let sonarTimer = 0;
+    let statusLabel = "Ouvre les vannes, évite les mines, puis verrouille le sas.";
     const pointer = { x: 60, y: 60 };
     const player = { x: 60, y: 60, r: 20, vx: 0, vy: 0 };
-    const goal = { x: 1030, y: 740, r: 62 };
+    const goal = { x: 1045, y: 742, r: 66 };
+    const vortices = [
+      { x: 280, y: 640, r: 118, strength: 0.18 },
+      { x: 826, y: 258, r: 108, strength: -0.16 },
+    ];
     const valves = [
-      { x: 190, y: 150, r: 24, opened: false },
-      { x: 430, y: 300, r: 24, opened: false },
-      { x: 720, y: 500, r: 24, opened: false },
-      { x: 930, y: 220, r: 24, opened: false },
+      { x: 185, y: 142, r: 24, opened: false },
+      { x: 420, y: 304, r: 24, opened: false },
+      { x: 720, y: 516, r: 24, opened: false },
+      { x: 940, y: 230, r: 24, opened: false },
     ];
     const currentBands = [
-      { baseY: 160, amp: 70, speed: 0.002, force: 0.35 },
-      { baseY: 330, amp: 62, speed: 0.0016, force: -0.32 },
-      { baseY: 530, amp: 58, speed: 0.0013, force: 0.29 },
-      { baseY: 700, amp: 52, speed: 0.001, force: -0.28 },
+      { baseY: 150, amp: 70, speed: 0.002, force: 0.3 },
+      { baseY: 332, amp: 58, speed: 0.0016, force: -0.28 },
+      { baseY: 540, amp: 56, speed: 0.0012, force: 0.25 },
+      { baseY: 720, amp: 48, speed: 0.001, force: -0.24 },
     ];
-    const mines = Array.from({ length: 10 }, (_, idx) => ({
-      x: 120 + idx * 96,
+    const mines = Array.from({ length: 8 }, (_, idx) => ({
+      x: 120 + idx * 92,
       y: 100 + (idx % 5) * 136,
-      r: 18 + (idx % 2) * 4,
-      vx: (idx % 2 === 0 ? 1 : -1) * (1.5 + idx * 0.25),
-      vy: (idx % 3 === 0 ? 1.05 : -0.9) * (1 + idx * 0.08),
+      r: 17 + (idx % 3 === 0 ? 4 : 2),
+      vx: (idx % 2 === 0 ? 1 : -1) * (1.05 + idx * 0.16),
+      vy: (idx % 3 === 0 ? 0.8 : -0.68) * (1 + idx * 0.05),
+      stealth: idx % 2 === 0,
       lastHitAt: -9999,
     }));
 
@@ -808,25 +1581,82 @@ const Level5Engine = ({ onComplete }) => {
     canvas.addEventListener('touchstart', onTouchMove, { passive: false });
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
 
+    const resetRun = () => {
+      oxygen = 100;
+      player.x = 60;
+      player.y = 60;
+      player.vx = 0;
+      player.vy = 0;
+      dock = 0;
+      stableZone = 0;
+      shieldEnergy = 100;
+      shieldTimer = 0;
+      shieldCooldown = 0;
+      sonarLeft = 4;
+      sonarTimer = 0;
+      impactCount = Math.max(0, impactCount - 1);
+      valves.forEach((valve) => {
+        valve.opened = false;
+      });
+      statusLabel = 'Échec de mission: recompose la trajectoire.';
+    };
+
     const loop = (time = 0) => {
+      if (shieldTriggerRef.current > 0) {
+        shieldTriggerRef.current = 0;
+        if (shieldEnergy >= 18 && shieldCooldown <= 0) {
+          shieldTimer = 850;
+          shieldCooldown = 1100;
+          shieldEnergy = Math.max(0, shieldEnergy - 16);
+          statusLabel = 'Bouclier cinétique actif.';
+        } else {
+          statusLabel = 'Bouclier indisponible.';
+        }
+      }
+
+      if (sonarTriggerRef.current > 0) {
+        sonarTriggerRef.current = 0;
+        if (sonarLeft > 0) {
+          sonarLeft -= 1;
+          sonarTimer = 2600;
+          statusLabel = 'Sonar tactique diffusé.';
+        } else {
+          statusLabel = 'Sonar épuisé.';
+        }
+      }
+
       let currentDriftX = 0;
-      const surge = 1 + Math.max(0, Math.sin(time * 0.0013 + player.x * 0.003)) * 0.45;
+      const surge = 1 + Math.max(0, Math.sin(time * 0.0012 + player.x * 0.003)) * 0.5;
       currentBands.forEach((band, idx) => {
         const centerY = band.baseY + Math.sin(time * band.speed + idx * 0.8) * band.amp;
         const distY = Math.abs(player.y - centerY);
-        if (distY < 85) {
-          const influence = (85 - distY) / 85;
+        if (distY < 92) {
+          const influence = (92 - distY) / 92;
           currentDriftX += influence * band.force * (1 + Math.sin(time * 0.004 + idx) * 0.35) * surge;
         }
       });
 
-      const pullX = Math.sin(time * 0.0014 + player.y * 0.012) * 0.12;
-      const pullY = 0.07 + Math.cos(time * 0.001 + player.x * 0.01) * 0.05;
+      let vortexPullX = 0;
+      let vortexPullY = 0;
+      vortices.forEach((vortex) => {
+        const dx = vortex.x - player.x;
+        const dy = vortex.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < vortex.r) {
+          const f = ((vortex.r - dist) / vortex.r) * vortex.strength;
+          vortexPullX += (dx / Math.max(20, dist)) * f;
+          vortexPullY += (dy / Math.max(20, dist)) * f;
+        }
+      });
 
-      player.vx += (pointer.x - player.x) * 0.022 + pullX + currentDriftX;
-      player.vy += (pointer.y - player.y) * 0.022 + pullY;
-      player.vx *= 0.88;
-      player.vy *= 0.88;
+      const pullX = Math.sin(time * 0.0014 + player.y * 0.012) * 0.12;
+      const pullY = 0.08 + Math.cos(time * 0.001 + player.x * 0.01) * 0.05;
+      const drag = shieldTimer > 0 ? 0.83 : 0.89;
+
+      player.vx += (pointer.x - player.x) * 0.022 + pullX + currentDriftX + vortexPullX;
+      player.vy += (pointer.y - player.y) * 0.022 + pullY + vortexPullY;
+      player.vx *= drag;
+      player.vy *= drag;
       player.x += player.vx;
       player.y += player.vy;
 
@@ -839,14 +1669,17 @@ const Level5Engine = ({ onComplete }) => {
       valves.forEach((valve) => {
         if (!valve.opened && Math.hypot(player.x - valve.x, player.y - valve.y) < player.r + valve.r + 6) {
           valve.opened = true;
-          oxygen = Math.min(100, oxygen + 4);
+          oxygen = Math.min(100, oxygen + 8);
+          shieldEnergy = Math.min(100, shieldEnergy + 12);
+          statusLabel = 'Vanne activée.';
         }
         if (valve.opened) openedCount += 1;
       });
 
-      oxygen -= 0.24 + (player.y / WORLD_H) * 0.08 + Math.abs(currentDriftX) * 0.32 + (surge - 1) * 0.12;
+      const currentMagnitude = Math.abs(currentDriftX + vortexPullX * 5);
+      oxygen -= 0.18 + (player.y / WORLD_H) * 0.06 + currentMagnitude * 0.2 + (surge - 1) * 0.08 + (shieldTimer > 0 ? 0.04 : 0);
       if (openedCount < valves.length && Math.hypot(player.x - goal.x, player.y - goal.y) < 130) {
-        oxygen -= 0.26;
+        oxygen -= 0.12;
       }
 
       mines.forEach((mine) => {
@@ -856,37 +1689,37 @@ const Level5Engine = ({ onComplete }) => {
         if (mine.y < mine.r || mine.y > WORLD_H - mine.r) mine.vy *= -1;
 
         const d = Math.hypot(player.x - mine.x, player.y - mine.y);
-        if (d < player.r + mine.r && time - mine.lastHitAt > 220) {
+        if (d < player.r + mine.r && time - mine.lastHitAt > 240) {
           mine.lastHitAt = time;
-          oxygen = Math.max(0, oxygen - (16 + player.y / 68));
-          impactCount += 1;
+          const damage = 15 + player.y / 70;
+          if (shieldTimer > 0) {
+            shieldEnergy = Math.max(0, shieldEnergy - 14);
+            oxygen = Math.max(0, oxygen - damage * 0.35);
+            statusLabel = 'Impact absorbé partiellement.';
+          } else {
+            oxygen = Math.max(0, oxygen - damage);
+            impactCount += 1;
+            statusLabel = 'Collision mine.';
+          }
           player.vx += (player.x - mine.x) * 0.06;
           player.vy += (player.y - mine.y) * 0.06;
         }
       });
 
-      if (oxygen <= 0 || impactCount >= 6) {
-        oxygen = 100;
-        player.x = 60;
-        player.y = 60;
-        player.vx = 0;
-        player.vy = 0;
-        dock = 0;
-        stableZone = 0;
-        impactCount = Math.max(0, impactCount - 1);
-        valves.forEach((valve) => {
-          valve.opened = false;
-        });
-        openedCount = 0;
-      }
+      shieldEnergy = clampValue(shieldEnergy + (shieldTimer <= 0 && shieldCooldown <= 0 ? 0.35 : -0.08), 0, 100);
+      shieldTimer = Math.max(0, shieldTimer - 16);
+      shieldCooldown = Math.max(0, shieldCooldown - 16);
+      sonarTimer = Math.max(0, sonarTimer - 16);
+
+      if (oxygen <= 0 || impactCount >= 9) resetRun();
 
       const goalDist = Math.hypot(player.x - goal.x, player.y - goal.y);
-      if (openedCount === valves.length && goalDist < 84 && oxygen > 20) {
-        dock = Math.min(1, dock + 0.014);
-        stableZone = Math.min(1, stableZone + 0.011);
+      if (openedCount === valves.length && goalDist < 88 && oxygen > 14 && currentMagnitude < 3.6) {
+        dock = Math.min(1, dock + 0.02);
+        stableZone = Math.min(1, stableZone + 0.015);
       } else {
-        dock = Math.max(0, dock - 0.03);
-        stableZone = Math.max(0, stableZone - 0.03);
+        dock = Math.max(0, dock - 0.02);
+        stableZone = Math.max(0, stableZone - 0.018);
       }
 
       if (!done && dock >= 1 && stableZone >= 1) {
@@ -895,7 +1728,7 @@ const Level5Engine = ({ onComplete }) => {
         return;
       }
 
-      hudTick = (hudTick + 1) % 4;
+      hudTick = (hudTick + 1) % 3;
       if (hudTick === 0) {
         setOx(oxygen);
         setPressure(Math.round(player.y / 7));
@@ -903,29 +1736,36 @@ const Level5Engine = ({ onComplete }) => {
         setDockProgress(Math.round(dock * 100));
         setValvesOpen(openedCount);
         setStability(Math.round(stableZone * 100));
+        setShieldPct(Math.round(shieldEnergy));
+        setSonarCharges(sonarLeft);
+        setCurrentForce(Math.round(currentMagnitude * 10));
+        setStatus(statusLabel);
       }
 
-      ctx.fillStyle = '#020617';
+      const bg = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+      bg.addColorStop(0, '#020617');
+      bg.addColorStop(0.55, '#05122c');
+      bg.addColorStop(1, '#020617');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
       currentBands.forEach((band, idx) => {
         const centerY = band.baseY + Math.sin(time * band.speed + idx * 0.8) * band.amp;
-        ctx.strokeStyle = idx === 0 ? 'rgba(34,211,238,0.2)' : 'rgba(59,130,246,0.2)';
-        ctx.lineWidth = 10;
+        ctx.strokeStyle = idx % 2 === 0 ? 'rgba(34,211,238,0.22)' : 'rgba(59,130,246,0.2)';
+        ctx.lineWidth = 11;
         ctx.beginPath();
         ctx.moveTo(0, centerY);
-        ctx.bezierCurveTo(260, centerY - 28, 680, centerY + 28, WORLD_W, centerY);
+        ctx.bezierCurveTo(280, centerY - 28, 700, centerY + 28, WORLD_W, centerY);
         ctx.stroke();
       });
 
-      ctx.strokeStyle = 'rgba(6,182,212,0.12)';
-      ctx.lineWidth = 2;
-      for (let y = 80; y < WORLD_H; y += 105) {
+      vortices.forEach((vortex) => {
+        ctx.strokeStyle = 'rgba(14,165,233,0.22)';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(0, y + Math.sin(time * 0.002 + y * 0.02) * 8);
-        ctx.bezierCurveTo(280, y - 14, 660, y + 14, WORLD_W, y);
+        ctx.arc(vortex.x, vortex.y, vortex.r, 0, 6.28);
         ctx.stroke();
-      }
+      });
 
       ctx.strokeStyle = openedCount === valves.length ? '#10b981' : '#f59e0b';
       ctx.lineWidth = 10;
@@ -934,9 +1774,9 @@ const Level5Engine = ({ onComplete }) => {
       ctx.stroke();
 
       ctx.strokeStyle = openedCount === valves.length ? '#22d3ee' : '#f59e0b';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 7;
       ctx.beginPath();
-      ctx.arc(goal.x, goal.y, goal.r + 13, -Math.PI / 2, -Math.PI / 2 + dock * Math.PI * 2);
+      ctx.arc(goal.x, goal.y, goal.r + 14, -Math.PI / 2, -Math.PI / 2 + dock * Math.PI * 2);
       ctx.stroke();
 
       valves.forEach((valve) => {
@@ -952,16 +1792,26 @@ const Level5Engine = ({ onComplete }) => {
       });
 
       mines.forEach((mine) => {
-        ctx.fillStyle = 'rgba(244,63,94,0.22)';
+        const nearPlayer = Math.hypot(player.x - mine.x, player.y - mine.y) < 140;
+        const revealed = sonarTimer > 0 || nearPlayer || !mine.stealth;
+        ctx.fillStyle = revealed ? 'rgba(244,63,94,0.24)' : 'rgba(148,163,184,0.08)';
         ctx.beginPath();
         ctx.arc(mine.x, mine.y, mine.r, 0, 6.28);
         ctx.fill();
-        ctx.strokeStyle = '#f43f5e';
+        ctx.strokeStyle = revealed ? '#f43f5e' : 'rgba(148,163,184,0.2)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(mine.x, mine.y, mine.r + 2, 0, 6.28);
         ctx.stroke();
       });
+
+      if (sonarTimer > 0) {
+        ctx.strokeStyle = 'rgba(34,211,238,0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 70 + Math.sin(time * 0.03) * 15, 0, 6.28);
+        ctx.stroke();
+      }
 
       ctx.fillStyle = '#06b6d4';
       ctx.shadowBlur = 40;
@@ -970,6 +1820,15 @@ const Level5Engine = ({ onComplete }) => {
       ctx.arc(player.x, player.y, player.r, 0, 6.28);
       ctx.fill();
       ctx.shadowBlur = 0;
+
+      if (shieldTimer > 0) {
+        ctx.strokeStyle = 'rgba(125,211,252,0.7)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r + 10 + Math.sin(time * 0.03) * 2, 0, 6.28);
+        ctx.stroke();
+      }
+
       frame = requestAnimationFrame(loop);
     };
 
@@ -983,24 +1842,54 @@ const Level5Engine = ({ onComplete }) => {
   }, [onComplete]);
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-6 shrink-0 overflow-hidden">
+    <div className="w-full h-full flex flex-col items-center justify-center gap-4 shrink-0 overflow-hidden">
       <div className="flex gap-4 md:gap-8 shrink-0 flex-wrap justify-center">
         <HUD label="Réserve O2" value={`${Math.round(ox)}%`} color={ox < 25 ? 'text-red-500 animate-pulse' : 'text-cyan-400'} icon={Battery} />
         <HUD label="Pression" value={`${pressure} ATM`} icon={Gauge} />
+        <HUD label="Bouclier" value={`${shieldPct}%`} color={shieldPct < 30 ? 'text-red-500' : 'text-cyan-400'} icon={ShieldCheck} />
+        <HUD label="Sonar" value={`${sonarCharges}`} color={sonarCharges === 0 ? 'text-red-500' : 'text-cyan-400'} icon={Waves} />
+        <HUD label="Courant" value={`${currentForce}`} color={currentForce > 20 ? 'text-red-500' : 'text-cyan-400'} icon={Wind} />
         <HUD label="Vannes" value={`${valvesOpen}/4`} color={valvesOpen === 4 ? 'text-green-500' : 'text-yellow-400'} icon={Construction} />
         <HUD label="Impacts" value={`${impacts}`} color={impacts > 4 ? 'text-red-500' : 'text-cyan-400'} icon={AlertTriangle} />
         <HUD label="Dock" value={`${dockProgress}%`} color={dockProgress > 70 ? 'text-green-500' : 'text-cyan-400'} icon={Layers} />
         <HUD label="Stabilité" value={`${stability}%`} color={stability > 70 ? 'text-green-500' : 'text-yellow-400'} icon={Timer} />
       </div>
-      <div className="relative border-8 border-slate-800 rounded-[4rem] overflow-hidden aspect-[4/3] w-full max-w-[980px] max-h-[62vh] bg-[#01040f] shrink min-h-0 shadow-[0_0_150px_rgba(0,0,0,0.9)] cursor-none">
-        <canvas ref={canvasRef} width={1100} height={820} className="w-full h-full block" />
+      <div className="relative border-8 border-slate-800 rounded-[4rem] overflow-hidden aspect-[4/3] w-full max-w-[1020px] max-h-[62vh] bg-[#01040f] shrink min-h-0 shadow-[0_0_150px_rgba(0,0,0,0.9)] cursor-none">
+        <canvas ref={canvasRef} width={1120} height={840} className="w-full h-full block" />
       </div>
+
+      <div className="flex gap-2 items-center justify-center flex-wrap">
+        <button
+          onClick={triggerShield}
+          className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wide border border-cyan-300 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/30 transition-all"
+        >
+          Bouclier (Espace)
+        </button>
+        <button
+          onClick={triggerSonar}
+          className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wide border border-blue-300 bg-blue-500/20 text-blue-100 hover:bg-blue-500/30 transition-all"
+        >
+          Sonar (E)
+        </button>
+      </div>
+
+      <p className="text-[10px] text-slate-300 text-center">{status}</p>
+      <ActionHintPanel
+        title="Commandes rapides du niveau 5"
+        items={[
+          { action: 'Souris / doigt', effect: 'Déplace la capsule dans l’eau et évite les mines.' },
+          { action: 'Bouclier (Espace)', effect: 'Absorbe une partie des dégâts pendant quelques instants.' },
+          { action: 'Sonar (E)', effect: 'Révèle les mines furtives autour de toi temporairement.' },
+          { action: 'Objectif', effect: 'Ouvrir 4 vannes puis tenir le sas jusqu’à Dock + Stabilité 100%.' },
+        ]}
+      />
+
       <GameGuide
         title="Niveau 5 - Mission caisson sous pression"
         steps={[
-          'Passe sur les 4 vannes orange pour ouvrir tout le système avant de tenter le sas final.',
-          "Évite les mines et les sur-courants: chaque impact coûte plus d'O2, et 6 impacts déclenchent l'échec.",
-          "Tiens dans le sas jusqu'à Dock 100% ET Stabilité 100% pour valider la mission.",
+          "Active les 4 vannes pour sécuriser la chambre, puis rejoins le sas final.",
+          "Utilise le bouclier au moment des impacts et le sonar pour révéler les mines furtives.",
+          "Maintiens Dock + Stabilité à 100% sans tomber à 0% d'O2 ni dépasser 9 impacts.",
         ]}
       />
     </div>
@@ -1011,6 +1900,7 @@ export default function App() {
   const [scene, setScene] = useState(SCENES.INTRO);
   const [authors, setAuthors] = useState('');
   const [terminalLines, setTerminalLines] = useState([]);
+  const [introStage, setIntroStage] = useState('cinematic');
   const isGameScene = scene.includes('_GAME');
   const isInterludeScene = scene.includes('_INTERLUDE');
   const isCompactScene = isGameScene || isInterludeScene;
@@ -1029,8 +1919,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [next]);
 
+  const enterTerminalIntro = useCallback(() => {
+    setTerminalLines([]);
+    setIntroStage('terminal');
+  }, []);
+
   useEffect(() => {
-    if (scene === SCENES.INTRO) {
+    if (scene === SCENES.INTRO && introStage === 'terminal') {
       const msg = [
         '> SYSTEM_BOOT: CNAM_CORE_1794...',
         '> ACCESS ARCHIVES: PONTS_FRANCE_XIX',
@@ -1060,7 +1955,7 @@ export default function App() {
         clearInterval(t);
       };
     }
-  }, [scene]);
+  }, [scene, introStage]);
 
   return (
     <div className="h-screen bg-[#020617] text-slate-200 font-sans overflow-hidden relative flex flex-col selection:bg-cyan-500/30">
@@ -1085,27 +1980,44 @@ export default function App() {
         <ProgressBar currentScene={scene} compact={isCompactScene} />
 
         {scene === SCENES.INTRO && (
-          <div className="w-full max-w-4xl overflow-hidden flex flex-col justify-center">
-            <div className="bg-black/98 p-10 md:p-12 rounded-[4rem] border-4 border-cyan-500/20 font-mono text-cyan-400 shadow-[0_0_150px_rgba(0,0,0,1)] relative overflow-hidden group text-left">
-                <div className="space-y-2 mb-8 min-h-[220px] md:min-h-[280px] border-l-[12px] border-cyan-900 pl-12 font-black uppercase">
-                  {terminalLines.map((line, idx) => (
-                    <p key={idx} className="text-[11px] md:text-sm leading-snug opacity-95 tracking-wide">{line}</p>
-                  ))}
-                  <span className="inline-block w-3 h-5 bg-cyan-400 animate-pulse align-middle" />
+          <>
+            {introStage === 'cinematic' && <CinematicIntro onEnter={enterTerminalIntro} />}
+            {introStage === 'terminal' && (
+              <div className="w-full max-w-4xl overflow-hidden flex flex-col justify-center">
+                <div className="bg-black/98 p-10 md:p-12 rounded-[4rem] border-4 border-cyan-500/20 font-mono text-cyan-400 shadow-[0_0_150px_rgba(0,0,0,1)] relative overflow-hidden group text-left">
+                  <div className="space-y-2 mb-8 min-h-[220px] md:min-h-[280px] border-l-[12px] border-cyan-900 pl-12 font-black uppercase">
+                    {terminalLines.map((line, idx) => (
+                      <p key={idx} className="text-[11px] md:text-sm leading-snug opacity-95 tracking-wide">{line}</p>
+                    ))}
+                    <span className="inline-block w-3 h-5 bg-cyan-400 animate-pulse align-middle" />
+                  </div>
+                  <div className="flex flex-col xl:flex-row items-center gap-8 border-t-4 border-slate-900 pt-10 shrink-0">
+                    <input value={authors} onChange={(e) => setAuthors(e.target.value)} className="flex-1 bg-slate-900/50 border-4 border-slate-800 px-12 py-5 rounded-[2.5rem] text-2xl focus:border-cyan-500/50 outline-none transition-all uppercase font-black text-white shadow-2xl text-center" />
+                    <button onClick={next} className="bg-cyan-600 hover:bg-cyan-500 text-white px-16 py-5 rounded-[2.5rem] font-black uppercase tracking-[0.4em] transition-all hover:scale-110 active:scale-90 flex items-center justify-center gap-6 group text-xl">
+                      SYNCHRONISER <ArrowRight className="group-hover:translate-x-4 transition-transform w-10 h-10" />
+                    </button>
+                  </div>
                 </div>
-              <div className="flex flex-col xl:flex-row items-center gap-8 border-t-4 border-slate-900 pt-10 shrink-0">
-                <input value={authors} onChange={(e) => setAuthors(e.target.value)} className="flex-1 bg-slate-900/50 border-4 border-slate-800 px-12 py-5 rounded-[2.5rem] text-2xl focus:border-cyan-500/50 outline-none transition-all uppercase font-black text-white shadow-2xl text-center" />
-                <button onClick={next} className="bg-cyan-600 hover:bg-cyan-500 text-white px-16 py-5 rounded-[2.5rem] font-black uppercase tracking-[0.4em] transition-all hover:scale-110 active:scale-90 flex items-center justify-center gap-6 group text-xl">
-                  SYNCHRONISER <ArrowRight className="group-hover:translate-x-4 transition-transform w-10 h-10" />
-                </button>
               </div>
-            </div>
-          </div>
+            )}
+          </>
         )}
 
         {scene === SCENES.LV1_POPUP && (
           <Modal title="ZOOM : LE CINTRE" type="Maçonnerie" onNext={next}>
             <div className="space-y-5">
+              <div className="bg-rose-600/10 border border-rose-500/30 rounded-2xl p-4">
+                <p className="text-rose-300 font-black uppercase text-sm mb-1">Alerte archives</p>
+                <p className="text-slate-200 text-sm leading-relaxed">
+                  Le dossier <strong>CINTRE_1822</strong> est partiellement corrompu. Pour restaurer le fragment, tu dois comprendre le rôle du cintre
+                  puis le reconstituer en simulation.
+                </p>
+              </div>
+              <ImageReveal
+                src={cintreImage}
+                alt="Schéma d'un cintre et des claveaux d'un arc"
+                caption="Le cintre soutient l'arc pendant la construction, jusqu'à la pose de la clé."
+              />
               <p className="text-lg leading-relaxed">
                 Le <strong>cintre</strong> est un support provisoire en bois qui permet de construire un arc en pierre sans effondrement
                 pendant le chantier. Avant le béton armé, c'était un élément incontournable: on posait chaque claveau sur le cintre
@@ -1140,11 +2052,6 @@ export default function App() {
                   retire le provisoire quand le système final tient seul.
                 </p>
               </div>
-              <ImageReveal
-                src={cintreImage}
-                alt="Schéma d'un cintre et des claveaux d'un arc"
-                caption="Le cintre soutient l'arc pendant la construction, jusqu'à la pose de la clé."
-              />
               <div className="bg-slate-950/60 border border-slate-700 rounded-2xl p-4">
                 <p className="text-cyan-400 font-black uppercase text-sm mb-2">Mission du niveau</p>
                 <p className="text-slate-300 text-sm leading-relaxed">
@@ -1157,6 +2064,13 @@ export default function App() {
                   est plus important que réagir au dernier moment.
                 </p>
               </div>
+              <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
+                <p className="text-emerald-300 font-black uppercase text-sm mb-2">Lien direct avec le gameplay</p>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Dans ce niveau, chaque morceau récupéré correspond à une étape de chantier. Tu ne peux pas “rush” la fin: il faut
+                  respecter l'ordre, comme un vrai montage d'arc sur cintre.
+                </p>
+              </div>
             </div>
           </Modal>
         )}
@@ -1166,6 +2080,16 @@ export default function App() {
             speaker="ABBÉ GRÉGOIRE"
             text="Un bon système commence par une base provisoire mais fiable. Le cintre des maçons et le scaffold des devs ont la même mission: permettre la construction sans rupture."
             bullets={["Construire avant d'optimiser", 'Valider étape par étape', 'Retirer le provisoire proprement']}
+            quiz={{
+              question: "Dans le niveau du cintre, quel est le rôle principal du cintre avant la clé de voûte ?",
+              options: [
+                "Maintenir provisoirement les pierres et imposer la bonne géométrie de l'arc",
+                "Décorer l'ouvrage pendant le chantier",
+                "Remplacer définitivement l'arc en pierre",
+              ],
+              correctIndex: 0,
+              explanation: "Le cintre est un support temporaire de construction: sans lui, l'arc n'est pas stable avant sa fermeture.",
+            }}
             onNext={next}
           />
         )}
@@ -1173,6 +2097,18 @@ export default function App() {
         {scene === SCENES.LV2_POPUP && (
           <Modal title="ZOOM : MARC SEGUIN" type="Suspension" onNext={next}>
             <div className="space-y-5">
+              <div className="bg-rose-600/10 border border-rose-500/30 rounded-2xl p-4">
+                <p className="text-rose-300 font-black uppercase text-sm mb-1">Alerte archives</p>
+                <p className="text-slate-200 text-sm leading-relaxed">
+                  Le dossier <strong>MARC_SEGUIN</strong> a été corrompu. Apprends son principe clé pour réussir l'épreuve: la force
+                  vient de la répartition, pas de l'accumulation.
+                </p>
+              </div>
+              <ImageReveal
+                src={seguinImage}
+                alt="Portrait de Marc Seguin"
+                caption="Marc Seguin a popularisé l'usage de faisceaux de fils pour améliorer la suspension."
+              />
               <p className="text-lg leading-relaxed">
                 <strong>Marc Seguin (1786-1875)</strong> transforme la suspension en France en remplaçant les lourdes chaînes par des
                 faisceaux de fils de fer. Son pont de Tournon-Tain (années 1820) montre qu'une multitude d'éléments plus petits peut
@@ -1205,11 +2141,6 @@ export default function App() {
                   aux pannes partielles.
                 </p>
               </div>
-              <ImageReveal
-                src={seguinImage}
-                alt="Portrait de Marc Seguin"
-                caption="Marc Seguin a popularisé l'usage de faisceaux de fils pour améliorer la suspension."
-              />
               <div className="bg-slate-950/60 border border-slate-700 rounded-2xl p-4">
                 <p className="text-cyan-400 font-black uppercase text-sm mb-2">Mission du niveau</p>
                 <p className="text-slate-300 text-sm leading-relaxed">
@@ -1222,6 +2153,14 @@ export default function App() {
                   longtemps. C'est une logique de calibration progressive.
                 </p>
               </div>
+              <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
+                <p className="text-emerald-300 font-black uppercase text-sm mb-2">Lien direct avec le gameplay</p>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Pour gagner: utilise une seule commande, <strong>cliquer les points</strong>. Répartis les haubans sur toute la
+                  portée, évite les trous, puis lance le test. Les renforts centraux et la correction anti-vent se déclenchent
+                  automatiquement.
+                </p>
+              </div>
             </div>
           </Modal>
         )}
@@ -1231,6 +2170,16 @@ export default function App() {
             speaker="ABBÉ GRÉGOIRE"
             text="La redondance n'est pas du gaspillage: c'est une assurance contre l'imprévu. Quand la charge bouge, seuls les systèmes bien répartis restent stables."
             bullets={['Répartir la charge utile', 'Éviter les points chauds', 'Designer pour la panne']}
+            quiz={{
+              question: "Pourquoi répartir les câbles sur toute la portée améliore la stabilité ?",
+              options: [
+                "Parce que la charge mobile est distribuée et les points chauds diminuent",
+                "Parce que le train roule plus vite sur un pont rempli de câbles",
+                "Parce que la symétrie visuelle suffit à garantir la sécurité",
+              ],
+              correctIndex: 0,
+              explanation: "La distribution des efforts limite les surcharges locales et réduit le risque de rupture par concentration de contrainte.",
+            }}
             onNext={next}
           />
         )}
@@ -1238,6 +2187,18 @@ export default function App() {
         {scene === SCENES.LV3_POPUP && (
           <Modal title="ZOOM : BOW-STRING" type="Auto-Équilibre" onNext={next}>
             <div className="space-y-6">
+              <div className="bg-rose-600/10 border border-rose-500/30 rounded-2xl p-4">
+                <p className="text-rose-300 font-black uppercase text-sm mb-1">Alerte archives</p>
+                <p className="text-slate-200 text-sm leading-relaxed">
+                  Le dossier <strong>BOW_STRING</strong> est incomplet. Tu dois restaurer la logique d'équilibre interne pour débloquer
+                  la simulation.
+                </p>
+              </div>
+              <ImageReveal
+                src={bowStringImage}
+                alt="Schéma d'un pont de type Bow-String"
+                caption="L'arc en compression et le tirant en traction forment une boucle d'équilibre."
+              />
               <div className="bg-red-950/20 p-8 rounded-[2rem] border-2 border-red-500/20 shadow-inner">
                 <Wind size={52} className="text-red-500 mb-4" />
                 <p className="text-lg leading-relaxed">
@@ -1273,20 +2234,22 @@ export default function App() {
                   et on évite les oscillations violentes.
                 </p>
               </div>
-              <ImageReveal
-                src={bowStringImage}
-                alt="Schéma d'un pont de type Bow-String"
-                caption="L'arc en compression et le tirant en traction forment une boucle d'équilibre."
-              />
               <div className="bg-slate-950/60 border border-slate-700 rounded-2xl p-4">
                 <p className="text-cyan-400 font-black uppercase text-sm mb-2">Mission du niveau</p>
                 <p className="text-slate-300 text-sm leading-relaxed">
-                  Ajuste le curseur pour garder Compression proche de Vibration en continu. Tu dois rester dans la zone de précision
-                  pendant tout le compte à rebours. Si tu sur-corriges, l'écart repart et la stabilité est perdue.
+                  Ajuste le curseur de compression pour coller à la cible qui bouge. Dès que l'écart devient faible, la stabilisation
+                  monte; si l'écart grandit trop longtemps, le risque augmente et te fait perdre du progrès.
                 </p>
                 <p className="text-slate-300 text-sm leading-relaxed mt-2">
                   Cible pédagogique: apprendre un pilotage fin. Une bonne stratégie est de faire de petites corrections fréquentes au lieu
                   de grandes corrections tardives.
+                </p>
+              </div>
+              <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
+                <p className="text-emerald-300 font-black uppercase text-sm mb-2">Lien direct avec le gameplay</p>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Pour réussir: vise une correction douce et continue avec le seul curseur de <strong>Compression</strong>. Quand la
+                  cible part loin, utilise l'<strong>Ajustement assisté</strong> pour revenir vite dans la zone stable.
                 </p>
               </div>
             </div>
@@ -1298,6 +2261,16 @@ export default function App() {
             speaker="ABBÉ GRÉGOIRE"
             text="Un système élégant est un système où chaque partie compense l'autre. Comme l'arc et le tirant, frontend et backend doivent rester synchronisés sous charge."
             bullets={['Pilotage par cible', 'Contrat entre modules', 'Stabilité dans la durée']}
+            quiz={{
+              question: "Dans un Bow-String, quelle paire d'efforts doit rester équilibrée ?",
+              options: [
+                "Compression de l'arc et traction du tirant",
+                "Poids de la peinture et intensité lumineuse",
+                "Hauteur des piles et longueur des garde-corps uniquement",
+              ],
+              correctIndex: 0,
+              explanation: "Le principe Bow-String repose sur une boucle interne: l'arc pousse en compression, le tirant reprend en traction.",
+            }}
             onNext={next}
           />
         )}
@@ -1305,6 +2278,18 @@ export default function App() {
         {scene === SCENES.LV4_POPUP && (
           <Modal title="ZOOM : GUSTAVE EIFFEL" type="Triangle" onNext={next}>
             <div className="space-y-5">
+              <div className="bg-rose-600/10 border border-rose-500/30 rounded-2xl p-4">
+                <p className="text-rose-300 font-black uppercase text-sm mb-1">Alerte archives</p>
+                <p className="text-slate-200 text-sm leading-relaxed">
+                  Le dossier <strong>EIFFEL_TREILLIS</strong> est endommagé. Reconstitue la méthode de treillis pour stabiliser la
+                  structure dynamique du niveau.
+                </p>
+              </div>
+              <ImageReveal
+                src={eiffelImage}
+                alt="Portrait de Gustave Eiffel"
+                caption="Eiffel applique des principes de treillis pour contrôler les charges et la déformation."
+              />
               <h4 className="text-4xl font-black text-white tracking-tight uppercase">Dompter le vide par le treillis</h4>
               <p className="text-lg leading-relaxed">
                 <strong>Gustave Eiffel (1832-1923)</strong> pousse à un niveau industriel la logique du treillis métallique. Sur le
@@ -1340,20 +2325,22 @@ export default function App() {
                   unitaires, puis intégration progressive.
                 </p>
               </div>
-              <ImageReveal
-                src={eiffelImage}
-                alt="Portrait de Gustave Eiffel"
-                caption="Eiffel applique des principes de treillis pour contrôler les charges et la déformation."
-              />
               <div className="bg-slate-950/60 border border-slate-700 rounded-2xl p-4">
                 <p className="text-cyan-400 font-black uppercase text-sm mb-2">Mission du niveau</p>
                 <p className="text-slate-300 text-sm leading-relaxed">
-                  Active tous les nœuds, garde les nœuds critiques allumés même quand ils changent, et maintiens la structure stable
-                  pendant 6 secondes malgré les ruptures aléatoires. Tu simules un treillis soumis à des contraintes réelles et évolutives.
+                  Active un maximum de nœuds pour former un treillis solide, puis garde en priorité les deux nœuds critiques (anneaux
+                  ambre) allumés quand ils changent. La stabilisation monte tant que la structure reste dense et contrôlée.
                 </p>
                 <p className="text-slate-300 text-sm leading-relaxed mt-2">
                   Lecture du niveau: priorise la stabilité globale avant l'esthétique locale. Une grille parfaitement complète mais mal
                   maintenue sur les nœuds critiques finit par céder.
+                </p>
+              </div>
+              <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
+                <p className="text-emerald-300 font-black uppercase text-sm mb-2">Lien direct avec le gameplay</p>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Pour gagner: commence par allumer largement le réseau (9 nœuds ou plus), puis surveille en continu les deux nœuds
+                  critiques. Si une pièce casse, rallume-la vite pour éviter l'emballement du stress.
                 </p>
               </div>
             </div>
@@ -1365,6 +2352,16 @@ export default function App() {
             speaker="ABBÉ GRÉGOIRE"
             text="Un grand ouvrage n'est pas un bloc unique: c'est un assemblage de modules stables et compréhensibles. Plus la structure est lisible, plus elle se maintient dans le temps."
             bullets={['Modules faiblement couplés', 'État critique surveillé', 'Robustesse maintenable']}
+            quiz={{
+              question: "Pourquoi le triangle est-il central dans le treillis d'Eiffel ?",
+              options: [
+                "Parce que c'est la forme plane la plus stable sous effort",
+                "Parce qu'il contient plus d'air et allège automatiquement tout l'ouvrage",
+                "Parce qu'il supprime totalement les contraintes de vent",
+              ],
+              correctIndex: 0,
+              explanation: "Le triangle limite les déformations géométriques: c'est la brique de base d'une structure plane rigide.",
+            }}
             onNext={next}
           />
         )}
@@ -1372,6 +2369,18 @@ export default function App() {
         {scene === SCENES.LV5_POPUP && (
           <Modal title="ZOOM : LE CAISSON TRIGER" type="Fondations" onNext={next}>
             <div className="space-y-5">
+              <div className="bg-rose-600/10 border border-rose-500/30 rounded-2xl p-4">
+                <p className="text-rose-300 font-black uppercase text-sm mb-1">Alerte archives</p>
+                <p className="text-slate-200 text-sm leading-relaxed">
+                  Le dossier <strong>TRIGER_CAISSON</strong> est corrompu. Tu dois restaurer le protocole de mission: pression, oxygène,
+                  trajectoire et sécurité.
+                </p>
+              </div>
+              <ImageReveal
+                src={trigerImage}
+                alt="Illustration d'un caisson Triger à air comprimé"
+                caption="Le caisson permet de travailler en profondeur dans un espace maintenu sous pression."
+              />
               <p className="text-3xl font-serif text-slate-200 leading-snug font-black">
                 Jacques Triger industrialise le caisson à air comprimé pour travailler sous l'eau et sécuriser les fondations profondes.
               </p>
@@ -1409,11 +2418,6 @@ export default function App() {
                   procédures claires avant toute mise en charge.
                 </p>
               </div>
-              <ImageReveal
-                src={trigerImage}
-                alt="Illustration d'un caisson Triger à air comprimé"
-                caption="Le caisson permet de travailler en profondeur dans un espace maintenu sous pression."
-              />
               <div className="bg-red-600/10 p-5 rounded-2xl border-2 border-red-600/30">
                 <p className="text-slate-300 text-sm leading-relaxed">
                   Le parallèle moderne est clair: infrastructure, fiabilité et sécurité ont un coût initial, mais c'est ce coût qui
@@ -1431,6 +2435,14 @@ export default function App() {
                   contrainte pendant la durée requise.
                 </p>
               </div>
+              <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
+                <p className="text-emerald-300 font-black uppercase text-sm mb-2">Lien direct avec le gameplay</p>
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Pour réussir: ouvre d'abord les 4 vannes, garde le <strong>Bouclier</strong> pour les impacts inévitables, utilise le
+                  <strong> Sonar</strong> pour détecter les mines furtives, puis stabilise le sas final jusqu'à
+                  <strong> Dock 100% + Stabilité 100%</strong>.
+                </p>
+              </div>
             </div>
           </Modal>
         )}
@@ -1440,6 +2452,16 @@ export default function App() {
             speaker="ABBÉ GRÉGOIRE"
             text="Ce qui ne se voit pas décide de tout: fondations d'un pont, observabilité d'un système, qualité d'une base de données. L'invisible bien pensé rend le visible durable."
             bullets={['Infrastructure avant vitrine', 'Coût maîtrisé du risque', 'Fiabilité long terme']}
+            quiz={{
+              question: "Quel principe du caisson Triger est indispensable pour travailler sous l'eau ?",
+              options: [
+                "Maintenir une surpression d'air et des protocoles stricts de sécurité",
+                "Avancer vite sans vérifier l'oxygène pour gagner du temps",
+                "Éviter toute instrumentation pour simplifier la mission",
+              ],
+              correctIndex: 0,
+              explanation: "Le caisson fonctionne grâce à la surpression, mais la réussite dépend aussi de la discipline opérationnelle.",
+            }}
             onNext={next}
           />
         )}
